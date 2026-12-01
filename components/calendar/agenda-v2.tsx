@@ -359,9 +359,11 @@ export function AgendaV2({
                     </button>
                   )}
                   {r.kind === "care" && (
-                    <div className="rounded-2xl px-3 py-2 bg-saddle-50 border border-saddle-100 text-[13px] text-saddle-900">
+                    <button type="button" disabled={!editable}
+                      onClick={() => window.dispatchEvent(new CustomEvent("longrein:edit-care-visit", { detail: r.key }))}
+                      className="w-full text-left rounded-2xl px-3 py-2 bg-saddle-50 border border-saddle-100 text-[13px] text-saddle-900">
                       <strong>{r.title}</strong>{r.sub ? ` · ${r.sub}` : ""}
-                    </div>
+                    </button>
                   )}
                   {r.kind === "event" && (
                     <button type="button" onClick={() => onEventClick(r.event)} className="w-full text-left rounded-2xl px-3 py-2 bg-sky-50 border border-sky-100 text-[13px] text-sky-900">
@@ -424,6 +426,7 @@ export function AgendaV2({
                   { label: "Lesson", run: () => book(dayKey, dayKey === todayKey && nowT ? Math.max(DAY_START, Math.ceil(toMin(nowT) / 15) * 15) : 11 * 60) },
                   { label: "Farrier · vet", run: () => window.dispatchEvent(new Event("longrein:new-care-visit")) },
                   { label: "Personal event", run: () => onNewEvent() },
+                  { label: "Time off / block", run: () => window.dispatchEvent(new Event("longrein:block-time")) },
                 ].map((o) => (
                   <button key={o.label} type="button" onClick={() => { setFabOpen(false); o.run(); }}
                     className="h-11 px-4 rounded-full bg-white shadow-lift border border-ink-100 text-[14px] font-semibold text-brand-700">

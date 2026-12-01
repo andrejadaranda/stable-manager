@@ -35,6 +35,7 @@ import { PersonalEventDialog } from "./personal-event-dialog";
 import { WeekGrid } from "./week-grid";
 import { DayGrid } from "./day-grid";
 import { AgendaV2 } from "./agenda-v2";
+import { LessonEditSheet } from "./lesson-edit-sheet";
 import { rescheduleLessonAction } from "@/app/dashboard/calendar/reschedule-action";
 import { HelpHint } from "@/components/ui";
 
@@ -117,6 +118,7 @@ export function CalendarShell({
   const [dayKey,  setDayKey]  = useState<string>(initialDayKey);
   const [slot,    setSlot]    = useState<Slot | null>(null);
   const [selected, setSelected] = useState<CalendarLesson | null>(null);
+  const [quickEdit, setQuickEdit] = useState<CalendarLesson | null>(null);
   // "Book again" prefill for the create modal (client/horse/service/price from
   // an existing lesson; day + time are picked fresh).
   const [createPrefill, setCreatePrefill] = useState<
@@ -577,12 +579,24 @@ export function CalendarShell({
           editable={editable}
           clients={clients.map((c) => ({ id: c.id, full_name: c.full_name }))}
           activePackagesByClient={activePackagesByClient}
-          onEditLesson={(l) => setSelected(l)}
+          onEditLesson={(l) => setQuickEdit(l)}
           onEventClick={handleEventClick}
           onCreateAt={handleCreateAt}
           onNewEvent={() => setEventSlot(seedSlotForDay(dayKey))}
         />
       </div>
+
+      {quickEdit && (
+        <LessonEditSheet
+          key={quickEdit.id}
+          lesson={quickEdit}
+          services={services}
+          horses={horses}
+          activePackage={activePackagesByClient[quickEdit.client?.id ?? ""] ?? null}
+          onClose={() => setQuickEdit(null)}
+          onMore={() => { const l = quickEdit; setQuickEdit(null); setSelected(l); }}
+        />
+      )}
 
       {/* Create modal ------------------------------------------------ */}
       {slot && (

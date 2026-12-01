@@ -54,7 +54,9 @@ export function FarrierPanel({
   visits,
   horses = [],
   editable = false,
+  hideOnMobile = false,
 }: {
+  hideOnMobile?: boolean;
   visits: CalendarFarrierVisit[];
   horses?: HorseOpt[];
   editable?: boolean;
@@ -68,9 +70,18 @@ export function FarrierPanel({
   useEffect(() => {
     if (!editable) return;
     const open = () => setModal({});
+    const edit = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail;
+      const v = visits.find((x) => x.id === id);
+      if (v) setModal({ edit: v });
+    };
     window.addEventListener("longrein:new-care-visit", open);
-    return () => window.removeEventListener("longrein:new-care-visit", open);
-  }, [editable]);
+    window.addEventListener("longrein:edit-care-visit", edit);
+    return () => {
+      window.removeEventListener("longrein:new-care-visit", open);
+      window.removeEventListener("longrein:edit-care-visit", edit);
+    };
+  }, [editable, visits]);
 
   const sorted = useMemo(
     () => [...visits].sort((a, b) => a.starts_at.localeCompare(b.starts_at)),
@@ -98,7 +109,8 @@ export function FarrierPanel({
   }
 
   return (
-    <section className="bg-white rounded-2xl shadow-soft p-5 md:p-6">
+    <>
+    <section className={`${hideOnMobile ? "hidden md:block " : ""}bg-white rounded-2xl shadow-soft p-5 md:p-6`}>
       <div className="flex items-center justify-between gap-3 mb-4">
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="flex items-center gap-1 shrink-0" aria-hidden>
@@ -211,6 +223,7 @@ export function FarrierPanel({
         </ul>
       )}
 
+    </section>
       {modal && editable && (
         <CareVisitModal
           horses={horses}
@@ -225,7 +238,7 @@ export function FarrierPanel({
           }}
         />
       )}
-    </section>
+    </>
   );
 }
 

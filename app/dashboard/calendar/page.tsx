@@ -175,6 +175,7 @@ export default async function CalendarPage({
       />
 
       <FarrierPanel
+        hideOnMobile
         visits={farrierVisits ?? []}
         horses={(allHorses ?? []).map((h) => ({ id: h.id, name: h.name }))}
         editable

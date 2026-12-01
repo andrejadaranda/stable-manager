@@ -21,15 +21,25 @@ export function TimeOffPanel({ blocks }: { blocks: AvailabilityBlock[] }) {
   const router = useRouter();
   const [state, dispatch] = useFormState(createBlockAction, initial);
   const [allDay, setAllDay] = useState(true);
+  const [sheet, setSheet] = useState(false);
+  useEffect(() => {
+    const open = () => setSheet(true);
+    window.addEventListener("longrein:block-time", open);
+    return () => window.removeEventListener("longrein:block-time", open);
+  }, []);
 
   // Refresh the list once a block is saved (revalidatePath already ran
   // server-side; this pulls the new row into the panel).
   useEffect(() => {
-    if (state.ok) router.refresh();
+    if (state.ok) { router.refresh(); setSheet(false); }
   }, [state.ok, router]);
 
   return (
-    <section className="bg-white rounded-2xl shadow-soft p-5">
+    <>
+    {sheet && <button type="button" aria-label="Close" onClick={() => setSheet(false)} className="md:hidden fixed inset-0 z-[55] bg-ink-900/40" />}
+    <section className={sheet
+      ? "fixed inset-x-0 bottom-0 z-[60] max-h-[88dvh] overflow-y-auto bg-white rounded-t-[22px] p-5 pb-8 md:static md:z-auto md:max-h-none md:rounded-2xl md:shadow-soft md:pb-5"
+      : "hidden md:block bg-white rounded-2xl shadow-soft p-5"}>
       <div className="flex items-center gap-2.5 mb-3">
         <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: "#B23838" }} aria-hidden />
         <h2 className="font-display text-xl text-navy-900">Time off / blocked</h2>
@@ -98,6 +108,7 @@ export function TimeOffPanel({ blocks }: { blocks: AvailabilityBlock[] }) {
         </ul>
       )}
     </section>
+    </>
   );
 }
 
