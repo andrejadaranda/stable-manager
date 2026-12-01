@@ -5,7 +5,7 @@
 // card with that day's items + "Open day". Swipe left/right = month.
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { CalendarLesson } from "@/services/lessons";
 import type { CalendarFarrierVisit } from "@/services/farrierVisits.pure";
@@ -95,9 +95,12 @@ export function MonthMobile({
   const [touch, setTouch] = useState<{ x: number; y: number } | null>(null);
   const prevHref = `${basePath}?view=month&date=${prevDate}`;
   const nextHref = `${basePath}?view=month&date=${nextDate}`;
+  useEffect(() => {
+    try { router.prefetch(prevHref); router.prefetch(nextHref); } catch { /* best-effort */ }
+  }, [router, prevHref, nextHref]);
 
   return (
-    <div className="relative -mx-4 -mt-2 pb-24"
+    <div className="relative -mx-4 -mt-2 pb-24" style={{ touchAction: "pan-y" }}
       onTouchStart={(e) => setTouch({ x: e.touches[0].clientX, y: e.touches[0].clientY })}
       onTouchEnd={(e) => {
         const t = touch; setTouch(null); if (!t) return;

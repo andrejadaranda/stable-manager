@@ -6,7 +6,7 @@
 // with one-tap actions (Done · SMS · Move · Repeat · Cancel).
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, useTransition, type TouchEvent as RTouchEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type TouchEvent as RTouchEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { fmtTime } from "@/lib/utils/dates";
 import type { CalendarLesson } from "@/services/lessons";
@@ -114,29 +114,47 @@ export function AgendaV2({
   const shiftKey = (k: string, d: number) =>
     new Date(Date.parse(`${k}T12:00:00Z`) + d * 86400000).toISOString().slice(0, 10);
 
-  // Swipe: right → earlier, left → later. Day tab moves a day, Week tab a week.
-  const [touch, setTouch] = useState<{ x: number; y: number } | null>(null);
+  // Swipe: right → earlier, left → later. On the green header it moves a
+  // week; on the list it moves a day (Day tab) or a week (Week tab).
+  const touchRef = useRef<{ x: number; y: number; header: boolean } | null>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
   const [nudge, setNudge] = useState(0);
-  function go(dir: -1 | 1) {
-    if (tab === "week") { router.push(`${dir < 0 ? prevHref : nextHref}&mtab=week`); return; }
+  const weekUrl = (dir: -1 | 1) => `${dir < 0 ? prevHref : nextHref}${wk}`;
+  const dayUrl = (dir: -1 | 1) => `${basePath}?view=day&date=${shiftKey(dayKey, dir)}`;
+  function go(dir: -1 | 1, byWeek: boolean) {
+    if (byWeek || tab === "week") { router.push(weekUrl(dir)); return; }
     const i = weekKeys.indexOf(dayKey);
     const j = i + dir;
     if (j >= 0 && j < weekKeys.length) onSelectDay(weekKeys[j]);
-    else router.push(`${basePath}?view=day&date=${shiftKey(dayKey, dir)}`);
+    else router.push(dayUrl(dir));
   }
+  useEffect(() => {
+    // Warm the router cache for the neighbours (full RSC payload).
+    try {
+      router.prefetch(weekUrl(-1));
+      router.prefetch(weekUrl(1));
+      if (dayKey === weekKeys[0]) router.prefetch(dayUrl(-1));
+      if (dayKey === weekKeys[weekKeys.length - 1]) router.prefetch(dayUrl(1));
+    } catch { /* prefetch is best-effort */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prevHref, nextHref, tab, dayKey]);
   const swipe = {
-    onTouchStart: (e: RTouchEvent) => setTouch({ x: e.touches[0].clientX, y: e.touches[0].clientY }),
+    onTouchStart: (e: RTouchEvent) => {
+      const t = e.touches[0];
+      touchRef.current = { x: t.clientX, y: t.clientY, header: !!headerRef.current?.contains(e.target as Node) };
+    },
     onTouchMove: (e: RTouchEvent) => {
-      if (!touch) return;
-      const dx = e.touches[0].clientX - touch.x, dy = e.touches[0].clientY - touch.y;
-      if (Math.abs(dx) > Math.abs(dy) * 1.5) setNudge(Math.max(-40, Math.min(40, dx / 3)));
+      const s0 = touchRef.current; if (!s0) return;
+      const dx = e.touches[0].clientX - s0.x, dy = e.touches[0].clientY - s0.y;
+      if (Math.abs(dx) > Math.abs(dy) * 1.3) setNudge(Math.max(-36, Math.min(36, dx / 3)));
     },
     onTouchEnd: (e: RTouchEvent) => {
-      const t = touch; setTouch(null); setNudge(0);
-      if (!t) return;
-      const dx = e.changedTouches[0].clientX - t.x, dy = e.changedTouches[0].clientY - t.y;
-      if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8) go(dx > 0 ? -1 : 1);
+      const s0 = touchRef.current; touchRef.current = null; setNudge(0);
+      if (!s0) return;
+      const dx = e.changedTouches[0].clientX - s0.x, dy = e.changedTouches[0].clientY - s0.y;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) go(dx > 0 ? -1 : 1, s0.header);
     },
+    onTouchCancel: () => { touchRef.current = null; setNudge(0); },
   };
   const [filter, setFilter] = useState<Filter>("all");
   const [sheet, setSheet] = useState<CalendarLesson | null>(null);
@@ -253,9 +271,10 @@ export function AgendaV2({
   const FILTERS: [Filter, string][] = [["all", "All"], ["lessons", "Lessons"], ["unpaid", "Unpaid"], ["care", "Horse care"], ["personal", "Personal"]];
 
   return (
-    <div className="relative -mx-4 -mt-2">
+    <div className="relative -mx-4 -mt-2" {...swipe} style={{ touchAction: "pan-y" }}>
       {/* HEADER */}
-      <div className="bg-brand-700 text-white px-3.5 pt-3 pb-2.5 rounded-b-[22px]">
+      <div ref={headerRef} className="bg-brand-700 text-white px-3.5 pt-3 pb-2.5 rounded-b-[22px]"
+        style={{ transform: nudge && touchRef.current?.header ? `translateX(${nudge}px)` : undefined, transition: "transform .2s" }}>
         <div className="flex items-center gap-2">
           <Link href={`${prevHref}${wk}`} aria-label="Previous week" className="w-8 h-8 rounded-lg border border-white/25 inline-flex items-center justify-center">‹</Link>
           <Link href={monthHref} className="flex-1 min-w-0 font-serif font-semibold text-[21px] truncate">{monthLabel}</Link>
@@ -300,7 +319,7 @@ export function AgendaV2({
         ))}
       </div>
 
-      <div {...swipe} style={{ transform: nudge ? `translateX(${nudge}px)` : undefined, transition: touch ? "none" : "transform .2s" }}>
+      <div style={{ transform: nudge && !touchRef.current?.header ? `translateX(${nudge}px)` : undefined, transition: "transform .2s" }}>
       {tab === "day" ? (
         <div className="px-3.5 pb-28 min-h-[60vh]">
           <div className="text-[12.5px] text-ink-500 pt-2 pb-1">

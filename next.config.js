@@ -38,6 +38,9 @@ const SECURITY_HEADERS = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Reuse visited/prefetched dynamic pages for 30s (instant back/forward
+  // between calendar weeks). Server actions' revalidatePath still clears it.
+  experimental: { staleTimes: { dynamic: 30, static: 180 } },
   // typedRoutes was enabled but kept breaking the build on dynamic
   // href={string} patterns in shared components (FilterChip, sidebar,
   // settings layout, etc). The experimental flag costs us prod deploys

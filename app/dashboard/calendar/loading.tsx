@@ -4,7 +4,21 @@ import { Skeleton } from "@/components/ui";
 
 export default function CalendarLoading() {
   return (
-    <div className="flex flex-col gap-5">
+    <>
+    {/* Phone: same green header as the agenda so navigation feels instant */}
+    <div className="md:hidden -mx-4 -mt-2">
+      <div className="bg-brand-700 rounded-b-[22px] px-3.5 pt-3 pb-3">
+        <div className="h-8 w-40 rounded-lg bg-white/15 animate-pulse" />
+        <div className="h-7 mt-2.5 rounded-[10px] bg-white/10" />
+        <div className="grid grid-cols-7 gap-1 mt-2.5">
+          {Array.from({ length: 7 }).map((_, i) => <div key={i} className="h-[58px] rounded-xl bg-white/10 animate-pulse" />)}
+        </div>
+      </div>
+      <div className="px-3.5 pt-4 flex flex-col gap-2.5">
+        {Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-[72px] rounded-2xl bg-white border border-ink-100 animate-pulse" />)}
+      </div>
+    </div>
+    <div className="hidden md:flex flex-col gap-5">
       {/* Hero */}
       <div className="flex items-end justify-between flex-wrap gap-4">
         <div className="flex flex-col gap-2 min-w-0">
@@ -29,5 +43,6 @@ export default function CalendarLoading() {
         </div>
       </div>
     </div>
+    </>
   );
 }
