@@ -143,6 +143,9 @@ export async function getOverviewData(): Promise<OverviewData> {
       expiresInDays: p.expires_at ? Math.ceil((new Date(p.expires_at).getTime() - now.getTime()) / 864e5) : null,
       bookedNext7: bookedIds.has(p.client_id),
     }))
+    // A gift voucher nobody has started using isn't an active package yet —
+    // it becomes one with its first lesson.
+    .filter((p) => !(p.isVoucher && p.left === p.total))
     .sort((a, b) => b.left - a.left);
   const packageLessonsLeft = packages.reduce((s, p) => s + p.left, 0);
 
