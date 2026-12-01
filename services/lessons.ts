@@ -1312,7 +1312,9 @@ export async function getClientLessons(
     }, 0);
     const onPackage = !part && !!l.package_id;
     const payState: ClientLessonRow["payState"] =
-      onPackage && billedPrice <= 0 ? "package" :
+      // On a package = covered by the package payment, even if a leftover
+      // per-lesson price was saved on the row (older lessons kept €35).
+      onPackage                     ? "package" :
       billedPrice <= 0 && paid > 0  ? "paid" :
       billedPrice <= 0              ? "none" :
       paid >= billedPrice - 0.001   ? "paid" :
