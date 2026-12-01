@@ -72,7 +72,7 @@ export function Cockpit({
         title: data.next7Booked === 0 ? "Next 7 days are empty" : `Only ${data.next7Booked} booked next 7 days`,
         sub: `${riders.length} rider${riders.length === 1 ? "" : "s"} · ${data.packageLessonsLeft} prepaid lessons unused`,
         value: `${data.packageLessonsLeft} lessons`,
-        rows: riders.slice(0, 5).map((p) => ({ a: `${p.clientName} · ${p.total}-pass`, b: `${p.left} left`, href: `/dashboard/clients/${p.clientId}` })),
+        rows: riders.slice(0, 5).map((p) => ({ a: `${p.clientName} · ${p.isVoucher ? "gift voucher" : `${p.total}-pass`}`, b: `${p.left} left`, href: `/dashboard/clients/${p.clientId}` })),
         action: { label: "Open week", href: "/dashboard/calendar?view=week" },
       });
     }
@@ -95,7 +95,7 @@ export function Cockpit({
         action: { label: "Open finance", href: "/dashboard/finance" },
       });
     }
-    const ending = data.packages.filter((p) => p.left <= 2);
+    const ending = data.packages.filter((p) => p.left <= 2 && !p.isVoucher);
     if (ending.length > 0) {
       out.push({
         key: "renew", badge: String(ending.length), danger: false,
@@ -356,7 +356,7 @@ export function Cockpit({
           {/* CLIENTS */}
           <section id="clients" className="scroll-mt-24 bg-white rounded-2xl border border-ink-100 p-4">
             <div className="flex items-baseline justify-between">
-              <h2 className="font-serif font-semibold text-[19px] text-ink-900">Packages</h2>
+              <h2 className="font-serif font-semibold text-[19px] text-ink-900">Packages & vouchers</h2>
               <Link href="/dashboard/clients" className="text-[12.5px] font-semibold text-brand-700">Clients ›</Link>
             </div>
             {data.packages.length === 0 ? (
@@ -365,7 +365,10 @@ export function Cockpit({
               <div className="mt-2">
                 {data.packages.map((p) => (
                   <Link key={p.id} href={`/dashboard/clients/${p.clientId}`} className="flex items-center gap-3 py-2 border-t border-ink-50">
-                    <span className="flex-1 min-w-0 text-[13.5px] text-ink-900 truncate">{p.clientName}</span>
+                    <span className="flex-1 min-w-0 text-[13.5px] text-ink-900 truncate">
+                      {p.clientName}
+                      {p.isVoucher && <span className="ml-1.5 text-[10.5px] font-bold uppercase tracking-[0.05em] text-saddle-700 bg-saddle-50 px-1.5 py-0.5 rounded">Voucher</span>}
+                    </span>
                     <span className="w-20 h-1.5 rounded-full bg-ink-100 overflow-hidden"><span className="block h-1.5 bg-brand-600" style={{ width: `${Math.round((p.left / p.total) * 100)}%` }} /></span>
                     <span className={`w-16 text-right text-[12px] font-semibold ${p.left <= 2 ? "text-saddle-700" : "text-ink-700"}`}>{p.left}/{p.total} left</span>
                   </Link>

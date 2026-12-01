@@ -11,7 +11,8 @@ const dayKey = (d: Date | string) => new Date(d).toLocaleDateString("en-CA", { t
 const hhmm = (d: string) =>
   new Date(d).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: TZ });
 
-export type OverviewPackage = { id: string; clientId: string; clientName: string; total: number; left: number };
+/** isVoucher = the package backs a gift voucher (not a bought package). */
+export type OverviewPackage = { id: string; clientId: string; clientName: string; total: number; left: number; isVoucher: boolean };
 export type OverviewOwer = { clientId: string; name: string; amount: number; months: number; oldest: string; oldestDays: number };
 export type OverviewHorse = { id: string; name: string; weeks: number[]; rides: number; idleDays: number | null; own: boolean };
 export type OverviewLesson = {
@@ -115,8 +116,13 @@ export async function getOverviewData(): Promise<OverviewData> {
   const nm = (id: string | null) => (id ? names.get(id) ?? "Client" : "Client");
 
   // ---- packages ----
+  const voucherPkgIds = new Set<string>();
+  if (pkgRows.length > 0) {
+    const { data: v } = await sb.from("client_gift_vouchers").select("package_id").in("package_id", pkgRows.map((p) => p.id));
+    for (const r of (v ?? []) as Array<{ package_id: string | null }>) if (r.package_id) voucherPkgIds.add(r.package_id);
+  }
   const packages: OverviewPackage[] = pkgRows
-    .map((p) => ({ id: p.id, clientId: p.client_id, clientName: nm(p.client_id), total: Number(p.total_lessons), left: Number(p.lessons_remaining) }))
+    .map((p) => ({ id: p.id, clientId: p.client_id, clientName: nm(p.client_id), total: Number(p.total_lessons), left: Number(p.lessons_remaining), isVoucher: voucherPkgIds.has(p.id) }))
     .sort((a, b) => b.left - a.left);
   const packageLessonsLeft = packages.reduce((s, p) => s + p.left, 0);
 

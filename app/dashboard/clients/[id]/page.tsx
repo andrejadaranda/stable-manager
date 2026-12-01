@@ -165,6 +165,10 @@ export default async function ClientDetailPage({
     : isHorseOwner
       ? "Rider + owner"
       : `Rider${client.skill_level && hasLessons ? ` · ${SKILL_LABEL[client.skill_level]}` : ""}`;
+  // A gift voucher with lessons is backed by a package row — label it as the
+  // voucher it is, not as a bought package.
+  const activeVoucher = activePackage ? vouchers.find((v) => v.package_id === activePackage.id) ?? null : null;
+  const voucherUnstarted = !!activeVoucher && activePackage!.lessons_remaining === activePackage!.total_lessons;
   const pkgPct = activePackage && activePackage.total_lessons > 0
     ? Math.round((activePackage.lessons_remaining / activePackage.total_lessons) * 100)
     : 0;
@@ -267,10 +271,12 @@ export default async function ClientDetailPage({
                 </div>
               </div>
               <div className="min-w-0">
-                <div className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-ink-500">Package</div>
-                <div className="text-[13px] font-semibold text-ink-900">of {activePackage.total_lessons} left</div>
+                <div className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-ink-500">{activeVoucher ? "Gift voucher" : "Package"}</div>
+                <div className="text-[13px] font-semibold text-ink-900">
+                  {voucherUnstarted ? `${activePackage.total_lessons} lessons · not used yet` : `of ${activePackage.total_lessons} left`}
+                </div>
                 {activePackage.expires_at && (
-                  <div className="text-[11.5px] text-ink-500 truncate">till {fmtShort(activePackage.expires_at)}</div>
+                  <div className="text-[11.5px] text-ink-500 truncate">{voucherUnstarted ? "start by" : "till"} {fmtShort(activePackage.expires_at)}</div>
                 )}
               </div>
             </>
@@ -377,7 +383,7 @@ export default async function ClientDetailPage({
           id="packages"
           title="Packages"
           summary={activePackage
-            ? `${activePackage.lessons_remaining} of ${activePackage.total_lessons} left${pastPackages.length ? ` · ${pastPackages.length} past` : ""}`
+            ? `${activeVoucher ? "Gift voucher · " : ""}${activePackage.lessons_remaining} of ${activePackage.total_lessons} left${pastPackages.length ? ` · ${pastPackages.length} past` : ""}`
             : (packages ?? []).length ? `${(packages ?? []).length} past` : "None yet"}
         >
           <PackagePanel clientId={client.id} packages={packages} isOwner={session.role === "owner"} availableCredit={availableCredit} />
