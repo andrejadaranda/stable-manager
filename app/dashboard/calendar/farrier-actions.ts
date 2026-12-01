@@ -13,6 +13,7 @@ import {
   setFarrierHorsePaid,
 } from "@/services/farrierVisits";
 import type { FarrierHorseInput } from "@/services/farrierVisits.pure";
+import { normalizeCareKind } from "@/services/farrierVisits.pure";
 import { toFriendlyError } from "@/lib/errors/friendly";
 
 export type FarrierActionResult = { ok: boolean; error: string | null };
@@ -51,14 +52,16 @@ function parseHorses(formData: FormData): FarrierHorseInput[] {
 function readCommon(formData: FormData) {
   const startsLocal = String(formData.get("starts_at") ?? "");
   const duration = Number(formData.get("duration") ?? 60);
-  const kind = String(formData.get("kind") ?? "farrier") === "vet" ? ("vet" as const) : ("farrier" as const);
+  const kind = normalizeCareKind(formData.get("kind") ?? "farrier");
+  const nd = String(formData.get("next_due_on") ?? "").trim();
+  const next_due_on = /^\d{4}-\d{2}-\d{2}$/.test(nd) ? nd : null;
   const farrierName = String(formData.get("farrier_name") ?? "");
   const notes = String(formData.get("notes") ?? "");
   const horses = parseHorses(formData);
   const rawExpense = String(formData.get("expense") ?? "").replace(",", ".").trim();
   const expenseEuros = rawExpense === "" ? NaN : Number(rawExpense);
   const expense_cents = Number.isFinite(expenseEuros) && expenseEuros > 0 ? Math.round(expenseEuros * 100) : null;
-  return { startsLocal, duration, kind, farrierName, notes, horses, expense_cents };
+  return { startsLocal, duration, kind, farrierName, notes, horses, expense_cents, next_due_on };
 }
 
 function revalidateAll() {
@@ -71,13 +74,13 @@ function revalidateAll() {
 export async function createFarrierVisitAction(
   formData: FormData,
 ): Promise<FarrierActionResult> {
-  const { startsLocal, duration, kind, farrierName, notes, horses, expense_cents } = readCommon(formData);
+  const { startsLocal, duration, kind, farrierName, notes, horses, expense_cents, next_due_on } = readCommon(formData);
   if (!startsLocal) return { ok: false, error: "Pick a date and time." };
   if (horses.length === 0) return { ok: false, error: "Select at least one horse." };
   try {
     const startsISO = localToISO(startsLocal);
     const endsISO = new Date(new Date(startsISO).getTime() + Math.max(15, duration) * 60_000).toISOString();
-    await createFarrierVisit({ starts_at: startsISO, ends_at: endsISO, kind, farrier_name: farrierName, notes, expense_cents, horses });
+    await createFarrierVisit({ starts_at: startsISO, ends_at: endsISO, kind, farrier_name: farrierName, notes, expense_cents, next_due_on, horses });
     revalidateAll();
     return { ok: true, error: null };
   } catch (err) {
@@ -90,13 +93,13 @@ export async function updateFarrierVisitAction(
 ): Promise<FarrierActionResult> {
   const id = String(formData.get("id") ?? "");
   if (!id) return { ok: false, error: "Missing visit id." };
-  const { startsLocal, duration, kind, farrierName, notes, horses, expense_cents } = readCommon(formData);
+  const { startsLocal, duration, kind, farrierName, notes, horses, expense_cents, next_due_on } = readCommon(formData);
   if (!startsLocal) return { ok: false, error: "Pick a date and time." };
   if (horses.length === 0) return { ok: false, error: "Select at least one horse." };
   try {
     const startsISO = localToISO(startsLocal);
     const endsISO = new Date(new Date(startsISO).getTime() + Math.max(15, duration) * 60_000).toISOString();
-    await updateFarrierVisit(id, { starts_at: startsISO, ends_at: endsISO, kind, farrier_name: farrierName, notes, expense_cents, horses });
+    await updateFarrierVisit(id, { starts_at: startsISO, ends_at: endsISO, kind, farrier_name: farrierName, notes, expense_cents, next_due_on, horses });
     revalidateAll();
     return { ok: true, error: null };
   } catch (err) {

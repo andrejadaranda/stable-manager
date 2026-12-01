@@ -9,6 +9,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { CalendarLesson } from "@/services/lessons";
 import type { CalendarFarrierVisit } from "@/services/farrierVisits.pure";
+import { VISIT_KIND_LABEL } from "@/services/farrierVisits.pure";
 import type { CalendarPersonalEvent } from "@/services/calendarEvents.pure";
 import type { AvailabilityBlock } from "@/services/availability.pure";
 
@@ -70,7 +71,7 @@ export function MonthMobile({
         sub: [l.horse?.name, k === "pkg" ? (l.package_position && l.package_total ? `${l.package_position}/${l.package_total}` : "package") : k === "due" ? `€${(Number(l.price) - (Number(l.paid_amount) || 0)).toFixed(0)} due` : k === "paid" ? "paid" : ""].filter(Boolean).join(" · "),
       });
     }
-    for (const v of farrierVisits) push(dayKey(v.starts_at), { id: v.id, kind: "care", t: hhmm(v.starts_at), title: v.kind === "vet" ? "Vet" : "Farrier", sub: v.horses.map((h) => h.name).join(", ") });
+    for (const v of farrierVisits) push(dayKey(v.starts_at), { id: v.id, kind: "care", t: hhmm(v.starts_at), title: VISIT_KIND_LABEL[v.kind] ?? "Care", sub: v.horses.map((h) => h.name).join(", ") });
     for (const e of personalEvents) push(dayKey(e.starts_at), { id: e.id, kind: "event", t: e.all_day ? "All day" : hhmm(e.starts_at), title: e.title, sub: "Personal" });
     for (const b of blocks) push(dayKey(b.starts_at), { id: b.id, kind: "block", t: b.all_day ? "All day" : hhmm(b.starts_at), title: "Time off", sub: b.reason ?? "" });
     for (const a of Array.from(m.values())) a.sort((x, y) => (x.t === "All day" ? -1 : y.t === "All day" ? 1 : x.t.localeCompare(y.t)));
@@ -118,7 +119,7 @@ export function MonthMobile({
         <div className="grid grid-cols-3 gap-2 mt-2.5">
           <div className="rounded-xl bg-white/10 px-2.5 py-2"><div className="text-[18px] font-bold">{nLessons}</div><div className="text-[10.5px] text-brand-100">lessons</div></div>
           <div className="rounded-xl bg-white/10 px-2.5 py-2"><div className="text-[18px] font-bold">{dueN ? `€${dueSum.toFixed(0)}` : "€0"}</div><div className="text-[10.5px] text-brand-100">{dueN ? `unpaid · ${dueN}` : "unpaid"}</div></div>
-          <div className="rounded-xl bg-white/10 px-2.5 py-2"><div className="text-[18px] font-bold">{nCare}</div><div className="text-[10.5px] text-brand-100">farrier & vet</div></div>
+          <div className="rounded-xl bg-white/10 px-2.5 py-2"><div className="text-[18px] font-bold">{nCare}</div><div className="text-[10.5px] text-brand-100">horse care</div></div>
         </div>
       </div>
 
@@ -146,7 +147,7 @@ export function MonthMobile({
           <span className="inline-flex items-center gap-1"><i className="w-2.5 h-1.5 rounded-full bg-brand-600" />Package</span>
           <span className="inline-flex items-center gap-1"><i className="w-2.5 h-1.5 rounded-full bg-brand-400" />Paid</span>
           <span className="inline-flex items-center gap-1"><i className="w-2.5 h-1.5 rounded-full bg-alert-500" />Unpaid</span>
-          <span className="inline-flex items-center gap-1"><i className="w-2.5 h-1.5 rounded-full bg-saddle-500" />Farrier/vet</span>
+          <span className="inline-flex items-center gap-1"><i className="w-2.5 h-1.5 rounded-full bg-saddle-500" />Horse care</span>
           <span className="inline-flex items-center gap-1"><i className="w-2.5 h-1.5 rounded-full bg-sky-500" />Personal</span>
         </div>
 

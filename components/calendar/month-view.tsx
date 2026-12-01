@@ -188,7 +188,7 @@ export function MonthView({
                 {dayCare.map((v) => (
                   <span key={v.id} className="text-[10.5px] leading-tight truncate px-1 py-0.5 rounded text-white"
                     style={{ background: VISIT_KIND_COLOR[v.kind] ?? VISIT_KIND_COLOR.farrier }}>
-                    {v.kind === "vet" ? "Vet" : "Farrier"}{v.farrier_name ? ` · ${v.farrier_name}` : ""}
+                    {(({ farrier: "Farrier", vet: "Vet", dentist: "Dentist", deworming: "Deworming", vaccination: "Vaccination", physio: "Physio", other: "Care" }) as Record<string, string>)[v.kind] ?? "Care"}{v.farrier_name ? ` · ${v.farrier_name}` : ""}
                   </span>
                 ))}
                 {dayEvents.map((ev) => {

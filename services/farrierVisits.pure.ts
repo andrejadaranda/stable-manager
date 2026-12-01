@@ -5,7 +5,26 @@
 // NOTE: table + service keep the historical "farrierVisits" name; the
 // `kind` column (migration 67) extends the same machinery to vet visits.
 
-export type CareVisitKind = "farrier" | "vet";
+export type CareVisitKind =
+  | "farrier" | "vet" | "dentist" | "deworming" | "vaccination" | "physio" | "other";
+
+export const CARE_KINDS: CareVisitKind[] = ["farrier", "vet", "dentist", "deworming", "vaccination", "physio", "other"];
+
+export function normalizeCareKind(v: unknown): CareVisitKind {
+  return (CARE_KINDS as string[]).includes(String(v)) ? (v as CareVisitKind) : "farrier";
+}
+/** Expense category for what the stable paid. */
+export function careExpenseCategory(k: CareVisitKind): "farrier" | "vet" | "other" {
+  return k === "farrier" ? "farrier" : k === "other" ? "other" : "vet";
+}
+/** client_charge_kind for an owner's reimbursement. */
+export function careChargeKind(k: CareVisitKind): "farrier" | "vet_copay" | "other" {
+  return k === "farrier" ? "farrier" : k === "other" ? "other" : "vet_copay";
+}
+/** horse_health_records.kind for the "next due" reminder row. */
+export function careHealthKind(k: CareVisitKind): "farrier" | "vet" | "deworming" | "vaccination" | "other" {
+  return k === "farrier" || k === "deworming" || k === "vaccination" || k === "other" ? k : "vet";
+}
 
 export type FarrierVisitHorse = {
   id: string;
@@ -41,6 +60,7 @@ export type HorseCareVisit = {
   cost_cents: number | null;
   note: string | null;
   paid_at: string | null;
+  next_due_on?: string | null;
 };
 
 export type CalendarFarrierVisit = {
@@ -54,12 +74,19 @@ export type CalendarFarrierVisit = {
   status: string;
   /** What the stable paid the farrier/vet for the whole visit (cents). */
   expense_cents: number | null;
+  /** When this care is due again (YYYY-MM-DD) — drives the reminder. */
+  next_due_on?: string | null;
   horses: FarrierVisitHorse[];
 };
 
 export const VISIT_KIND_LABEL: Record<CareVisitKind, string> = {
   farrier: "Farrier",
   vet: "Vet",
+  dentist: "Dentist",
+  deworming: "Deworming",
+  vaccination: "Vaccination",
+  physio: "Physio / osteo",
+  other: "Other care",
 };
 
 // Stripe colors — farrier saddle-brown, vet sky-blue. Distinct from the
@@ -67,6 +94,11 @@ export const VISIT_KIND_LABEL: Record<CareVisitKind, string> = {
 export const VISIT_KIND_COLOR: Record<CareVisitKind, string> = {
   farrier: "#B5793E",
   vet: "#0369A1",
+  dentist: "#7C3AED",
+  deworming: "#15803D",
+  vaccination: "#0F766E",
+  physio: "#BE185D",
+  other: "#6B7280",
 };
 
 // Kept for backwards compatibility with earlier imports.

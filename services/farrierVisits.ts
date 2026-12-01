@@ -12,6 +12,13 @@ import type {
   FarrierHorseInput,
   HorseCareVisit,
 } from "./farrierVisits.pure";
+import {
+  normalizeCareKind,
+  careExpenseCategory,
+  careChargeKind,
+  careHealthKind,
+  VISIT_KIND_LABEL,
+} from "./farrierVisits.pure";
 
 export type {
   CalendarFarrierVisit,
@@ -36,7 +43,7 @@ export async function getFarrierVisitsForCalendar(
     .from("farrier_visits")
     .select(
       `
-      id, kind, starts_at, ends_at, farrier_name, notes, status, expense_cents,
+      id, kind, starts_at, ends_at, farrier_name, notes, status, expense_cents, next_due_on,
       farrier_visit_horses (
         cost_cents, note, paid_at,
         horse:horses!farrier_visit_horses_horse_id_fkey ( id, name, owner_client_id )
@@ -67,9 +74,10 @@ export async function getFarrierVisitsForCalendar(
   return (data ?? []).map((v: any): CalendarFarrierVisit => ({
     id: v.id,
     event_type: "farrier_visit",
-    kind: v.kind === "vet" ? "vet" : "farrier",
+    kind: normalizeCareKind(v.kind),
     starts_at: v.starts_at,
     ends_at: v.ends_at,
+    next_due_on: v.next_due_on ?? null,
     farrier_name: v.farrier_name ?? null,
     notes: v.notes ?? null,
     status: v.status,
@@ -107,7 +115,7 @@ async function syncVisitExpense(
   if (args.role !== "owner") return args.existingExpenseId;
   const cents = args.expenseCents;
   const incurredOn = args.startsISO.slice(0, 10);
-  const label = args.kind === "vet" ? "Vet visit" : "Farrier visit";
+  const label = `${VISIT_KIND_LABEL[args.kind]} visit`;
   const description = args.farrierName ? `${label} — ${args.farrierName}` : label;
 
   // No amount → remove any previously linked expense.
@@ -119,7 +127,7 @@ async function syncVisitExpense(
   }
 
   const payload = {
-    category: args.kind, // 'farrier' | 'vet' — both valid ExpenseCategory
+    category: careExpenseCategory(args.kind),
     amount: cents / 100,
     description,
     incurred_on: incurredOn,
@@ -171,11 +179,11 @@ async function upsertHorseCharge(
     return null;
   }
 
-  const chargeKind = opts.kind === "vet" ? "vet_copay" : "farrier";
+  const chargeKind = careChargeKind(opts.kind);
   // It's a reimbursement of what the stable paid the farrier/vet on the
   // owner's behalf — not a sold service. The label makes that explicit on
   // the invoice. (Date comes from incurred_on.)
-  const label = `${opts.kind === "vet" ? "Vet" : "Farrier"} reimbursement`;
+  const label = `${VISIT_KIND_LABEL[opts.kind]} reimbursement`;
   const payload = {
     client_id:    ownerId,
     horse_id:     opts.horseId,
@@ -219,12 +227,13 @@ export async function createFarrierVisit(input: {
   farrier_name?: string | null;
   notes?: string | null;
   expense_cents?: number | null;
+  next_due_on?: string | null;
   horses: FarrierHorseInput[];
 }): Promise<{ id: string }> {
   const session = await getSession();
   requireRole(session, "owner", "employee");
   const supabase = createSupabaseServerClient();
-  const kind = input.kind === "vet" ? "vet" : "farrier";
+  const kind = normalizeCareKind(input.kind);
   const farrierName = input.farrier_name?.trim() || null;
 
   const { data, error } = await supabase
@@ -236,6 +245,7 @@ export async function createFarrierVisit(input: {
       ends_at: input.ends_at,
       farrier_name: farrierName,
       notes: input.notes?.trim() || null,
+      next_due_on: input.next_due_on || null,
       created_by: session.userId,
     })
     .select("id")
@@ -289,6 +299,11 @@ export async function createFarrierVisit(input: {
     startsISO: input.starts_at,
   });
   await supabase.from("farrier_visits").update({ expense_cents: effectiveExpense, expense_id: expenseId }).eq("id", visitId);
+  await syncCareHealthRecords(supabase, {
+    stableId: session.stableId, userId: session.userId, visitId, kind, farrierName,
+    startsISO: input.starts_at, nextDue: input.next_due_on || null, notes: input.notes ?? null,
+    horseIds: horses.map((h) => h.horse_id),
+  });
   return { id: visitId };
 }
 
@@ -303,13 +318,14 @@ export async function updateFarrierVisit(
     farrier_name?: string | null;
     notes?: string | null;
     expense_cents?: number | null;
+    next_due_on?: string | null;
     horses: FarrierHorseInput[];
   },
 ): Promise<void> {
   const session = await getSession();
   requireRole(session, "owner", "employee");
   const supabase = createSupabaseServerClient();
-  const kind = input.kind === "vet" ? "vet" : "farrier";
+  const kind = normalizeCareKind(input.kind);
   const farrierName = input.farrier_name?.trim() || null;
 
   const { data: prior } = await supabase
@@ -327,6 +343,7 @@ export async function updateFarrierVisit(
       ends_at: input.ends_at,
       farrier_name: farrierName,
       notes: input.notes?.trim() || null,
+      next_due_on: input.next_due_on || null,
     })
     .eq("id", id);
   if (uerr) throw uerr;
@@ -401,6 +418,43 @@ export async function updateFarrierVisit(
     const { error: ierr } = await supabase.from("farrier_visit_horses").insert(rows);
     if (ierr) throw ierr;
   }
+  await syncCareHealthRecords(supabase, {
+    stableId: session.stableId, userId: session.userId, visitId: id, kind, farrierName,
+    startsISO: input.starts_at, nextDue: input.next_due_on || null, notes: input.notes ?? null,
+    horseIds: horses.map((h) => h.horse_id),
+  });
+}
+
+// "Due again" → one health record per horse (kind mapped, linked by
+// care_visit_id) so the horse's Health tab + health reminders pick it up.
+// Rebuilt on every save; no next-due date → no rows.
+async function syncCareHealthRecords(
+  supabase: ReturnType<typeof createSupabaseServerClient>,
+  a: {
+    stableId: string; userId: string; visitId: string; kind: CareVisitKind;
+    farrierName: string | null; startsISO: string; nextDue: string | null;
+    notes: string | null; horseIds: string[];
+  },
+): Promise<void> {
+  await supabase.from("horse_health_records").delete().eq("care_visit_id", a.visitId);
+  if (!a.nextDue || a.horseIds.length === 0) return;
+  const occurred = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Vilnius", year: "numeric", month: "2-digit", day: "2-digit" })
+    .format(new Date(a.startsISO));
+  const title = a.farrierName ? `${VISIT_KIND_LABEL[a.kind]} — ${a.farrierName}` : VISIT_KIND_LABEL[a.kind];
+  const rows = a.horseIds.map((hid) => ({
+    stable_id: a.stableId,
+    horse_id: hid,
+    kind: careHealthKind(a.kind),
+    occurred_on: occurred,
+    next_due_on: a.nextDue,
+    title,
+    notes: a.notes?.trim() || null,
+    care_visit_id: a.visitId,
+    created_by: a.userId,
+  }));
+  const { error } = await supabase.from("horse_health_records").insert(rows);
+  // Best-effort: the visit itself is already saved; don't fail the form.
+  if (error) console.error("care health-record sync failed", error.message);
 }
 
 /** Mark one horse's care cost paid/unpaid. Routes through the linked
@@ -448,7 +502,7 @@ export async function getCareVisitsForHorse(
       `
       cost_cents, note, paid_at, client_charge_id,
       visit:farrier_visits!farrier_visit_horses_visit_id_fkey (
-        id, kind, starts_at, farrier_name
+        id, kind, starts_at, farrier_name, next_due_on
       )
       `,
     )
@@ -478,7 +532,8 @@ export async function getCareVisitsForHorse(
       const paid = charged ? paidCharges.has(r.client_charge_id) : Boolean(r.paid_at);
       return {
         id: r.visit.id,
-        kind: r.visit.kind === "vet" ? "vet" : "farrier",
+        kind: normalizeCareKind(r.visit.kind),
+        next_due_on: r.visit.next_due_on ?? null,
         starts_at: r.visit.starts_at,
         farrier_name: r.visit.farrier_name ?? null,
         cost_cents: r.cost_cents ?? null,

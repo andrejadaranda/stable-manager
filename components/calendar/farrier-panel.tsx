@@ -13,7 +13,7 @@ import type {
   CareVisitKind,
   FarrierVisitHorse,
 } from "@/services/farrierVisits.pure";
-import { VISIT_KIND_COLOR, VISIT_KIND_LABEL } from "@/services/farrierVisits.pure";
+import { VISIT_KIND_COLOR, VISIT_KIND_LABEL, CARE_KINDS } from "@/services/farrierVisits.pure";
 import {
   createFarrierVisitAction,
   updateFarrierVisitAction,
@@ -286,6 +286,18 @@ function CareVisitModal({
   }
 
   const selectedCount = Object.values(rows).filter((r) => r.selected).length;
+  const [kind, setKind] = useState<CareVisitKind>(edit?.kind ?? "farrier");
+  const [nextDue, setNextDue] = useState<string>(edit?.next_due_on ?? "");
+  // "Due again in …" presets, counted from the visit date field.
+  function dueIn(months: number, weeks = 0) {
+    const el = document.querySelector<HTMLInputElement>('input[name="starts_at"]');
+    const base = el?.value ? new Date(el.value) : new Date();
+    const d = new Date(base);
+    if (months) d.setMonth(d.getMonth() + months);
+    if (weeks) d.setDate(d.getDate() + weeks * 7);
+    const p = (n: number) => String(n).padStart(2, "0");
+    setNextDue(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`);
+  }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -309,13 +321,19 @@ function CareVisitModal({
         <h3 className="font-display text-xl text-navy-900">{edit ? "Edit visit" : "New visit"}</h3>
         {edit && <input type="hidden" name="id" defaultValue={edit.id} />}
 
-        <label className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5">
           <span className="text-[13px] font-medium text-ink-700">Type</span>
-          <select name="kind" defaultValue={edit?.kind ?? "farrier"} className={fieldCls}>
-            <option value="farrier">Farrier (shoeing)</option>
-            <option value="vet">Vet visit</option>
-          </select>
-        </label>
+          <input type="hidden" name="kind" value={kind} />
+          <div className="flex flex-wrap gap-1.5">
+            {CARE_KINDS.map((k) => (
+              <button key={k} type="button" onClick={() => setKind(k)}
+                className={`h-9 px-3 rounded-full text-[13px] font-semibold border ${kind === k ? "text-white border-transparent" : "bg-white border-ink-200 text-ink-700"}`}
+                style={kind === k ? { background: VISIT_KIND_COLOR[k] } : undefined}>
+                {VISIT_KIND_LABEL[k]}
+              </button>
+            ))}
+          </div>
+        </div>
 
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-1.5">
@@ -337,17 +355,17 @@ function CareVisitModal({
 
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-medium text-ink-700">Farrier / vet name <span className="text-ink-400 font-normal">(optional)</span></span>
-            <input type="text" name="farrier_name" defaultValue={edit?.farrier_name ?? ""} placeholder="e.g. Tom, Dr. Weber" className={fieldCls} />
+            <span className="text-[13px] font-medium text-ink-700">Who came <span className="text-ink-400 font-normal">(optional)</span></span>
+            <input type="text" name="farrier_name" defaultValue={edit?.farrier_name ?? ""} placeholder="e.g. Tom, Dr. Weber, dentist" className={fieldCls} />
           </label>
           <label className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-medium text-ink-700">Paid to farrier/vet €</span>
+            <span className="text-[13px] font-medium text-ink-700">You paid €</span>
             <input type="number" min="0" step="0.01" inputMode="decimal" name="expense"
               defaultValue={edit?.expense_cents != null ? (edit.expense_cents / 100).toString() : ""}
               placeholder="0.00" className={fieldCls} />
           </label>
         </div>
-        <span className="-mt-2 text-[12px] text-ink-500">What you paid the farrier/vet — recorded in Expenses.</span>
+        <span className="-mt-2 text-[12px] text-ink-500">What you paid for the visit — recorded in Expenses.</span>
 
         <div className="flex flex-col gap-1.5">
           <span className="text-[13px] font-medium text-ink-700">Horses — tick each, add cost &amp; note</span>
@@ -386,6 +404,20 @@ function CareVisitModal({
           </span>
         </div>
 
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[13px] font-medium text-ink-700">Due again <span className="text-ink-400 font-normal">(optional — reminder + horse health record)</span></span>
+          <div className="flex flex-wrap gap-1.5">
+            {([["6 wk", 0, 6], ["3 mo", 3, 0], ["6 mo", 6, 0], ["1 yr", 12, 0], ["1.5 yr", 18, 0]] as const).map(([l, m, w]) => (
+              <button key={l} type="button" onClick={() => dueIn(m, w)}
+                className="h-8 px-3 rounded-full text-[12.5px] font-semibold border border-ink-200 bg-white text-ink-700">{l}</button>
+            ))}
+          </div>
+          <div className="flex items-center gap-2">
+            <input type="date" name="next_due_on" value={nextDue} onChange={(e) => setNextDue(e.target.value)} className={`${fieldCls} flex-1`} />
+            {nextDue && <button type="button" onClick={() => setNextDue("")} className="text-[12.5px] text-ink-500">Clear</button>}
+          </div>
+        </div>
+
         <label className="flex flex-col gap-1.5">
           <span className="text-[13px] font-medium text-ink-700">General notes <span className="text-ink-400 font-normal">(optional)</span></span>
           <textarea name="notes" rows={2} defaultValue={edit?.notes ?? ""} placeholder="e.g. whole yard, front shoes only…"
@@ -396,7 +428,7 @@ function CareVisitModal({
           <button type="button" onClick={onClose} className="h-10 px-4 rounded-xl text-sm font-medium text-ink-600 hover:text-navy-900">Cancel</button>
           <button type="submit" disabled={pending || selectedCount === 0}
             className="h-10 px-4 rounded-xl text-sm font-medium text-white shadow-sm disabled:opacity-50"
-            style={{ background: VISIT_KIND_COLOR.farrier }}>
+            style={{ background: VISIT_KIND_COLOR[kind] }}>
             {pending ? "Saving…" : edit ? "Save changes" : "Schedule visit"}
           </button>
         </div>

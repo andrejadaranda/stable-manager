@@ -11,6 +11,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { fmtTime } from "@/lib/utils/dates";
 import type { CalendarLesson } from "@/services/lessons";
 import type { CalendarFarrierVisit } from "@/services/farrierVisits.pure";
+import { VISIT_KIND_LABEL } from "@/services/farrierVisits.pure";
 import type { CalendarPersonalEvent } from "@/services/calendarEvents.pure";
 import type { PackageSummaryRow } from "@/services/packages";
 import { setLessonStatusAction } from "@/app/dashboard/calendar/quick-actions";
@@ -183,8 +184,8 @@ export function AgendaV2({
       for (const v of care) {
         items.push({
           kind: "care", key: v.id, t: fmtTime(v.starts_at),
-          title: v.kind === "vet" ? "Vet" : "Farrier",
-          sub: [v.farrier_name, v.horses.map((h) => h.name).join(", ")].filter(Boolean).join(" · "),
+          title: VISIT_KIND_LABEL[v.kind] ?? "Care",
+          sub: [v.farrier_name, v.horses.map((h) => h.name).join(", "), v.next_due_on ? `next ${v.next_due_on}` : ""].filter(Boolean).join(" · "),
         });
       }
     }
@@ -249,7 +250,7 @@ export function AgendaV2({
     });
   }
 
-  const FILTERS: [Filter, string][] = [["all", "All"], ["lessons", "Lessons"], ["unpaid", "Unpaid"], ["care", "Farrier & vet"], ["personal", "Personal"]];
+  const FILTERS: [Filter, string][] = [["all", "All"], ["lessons", "Lessons"], ["unpaid", "Unpaid"], ["care", "Horse care"], ["personal", "Personal"]];
 
   return (
     <div className="relative -mx-4 -mt-2">
@@ -435,7 +436,7 @@ export function AgendaV2({
                 })}
                 {care.map((v) => (
                   <div key={v.id} className="px-3.5 py-2 border-t border-ink-50 text-[12.5px] text-saddle-800">
-                    <span className="font-mono font-semibold mr-2">{fmtTime(v.starts_at)}</span>{v.kind === "vet" ? "Vet" : "Farrier"} · {v.horses.map((h) => h.name).join(", ")}
+                    <span className="font-mono font-semibold mr-2">{fmtTime(v.starts_at)}</span>{VISIT_KIND_LABEL[v.kind] ?? "Care"} · {v.horses.map((h) => h.name).join(", ")}
                   </div>
                 ))}
               </div>
@@ -454,7 +455,7 @@ export function AgendaV2({
               <div className="absolute right-4 bottom-[96px] flex flex-col items-end gap-2" onClick={(e) => e.stopPropagation()}>
                 {[
                   { label: "Lesson", run: () => book(dayKey, dayKey === todayKey && nowT ? Math.max(DAY_START, Math.ceil(toMin(nowT) / 15) * 15) : 11 * 60) },
-                  { label: "Farrier · vet", run: () => window.dispatchEvent(new Event("longrein:new-care-visit")) },
+                  { label: "Horse care (farrier, vet, dentist…)", run: () => window.dispatchEvent(new Event("longrein:new-care-visit")) },
                   { label: "Personal event", run: () => onNewEvent() },
                   { label: "Time off / block", run: () => window.dispatchEvent(new Event("longrein:block-time")) },
                 ].map((o) => (
