@@ -121,6 +121,17 @@ export function AgreementsPanel({
                   {a.notes ? ` · ${a.notes}` : ""}
                 </p>
               </div>
+              {a.has_pdf && (
+                <a
+                  href={`/api/agreements/${a.id}/pdf`}
+                  target="_blank"
+                  rel="noopener"
+                  className="shrink-0 inline-flex items-center gap-1 h-9 px-3 rounded-full text-[12.5px] font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100"
+                >
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+                  Open PDF
+                </a>
+              )}
               {isOwner && (
                 <DeleteButton agreementId={a.id} clientId={clientId} />
               )}

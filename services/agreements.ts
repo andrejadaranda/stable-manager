@@ -30,6 +30,8 @@ export type AgreementRow = {
   notes: string | null;
   created_at: string;
   updated_at: string;
+  /** A signed PDF is stored for this agreement (open via /api/agreements/<id>/pdf). */
+  has_pdf?: boolean;
 };
 
 export type CreateAgreementInput = {
@@ -99,5 +101,33 @@ export async function listClientAgreements(
     .eq("client_id", clientId)
     .order("signed_at", { ascending: false });
   if (error) throw error;
-  return (data ?? []) as AgreementRow[];
+  const rows = (data ?? []) as AgreementRow[];
+  if (rows.length === 0) return rows;
+  // Which ones have a signed PDF stored (from the tjk.lt e-sign flow).
+  // Staff-only by RLS; clients simply get none back.
+  const { data: files } = await supabase
+    .from("agreement_file_index")
+    .select("agreement_id")
+    .in("agreement_id", rows.map((r) => r.id));
+  const withPdf = new Set(((files ?? []) as { agreement_id: string }[]).map((f) => f.agreement_id));
+  return rows.map((r) => ({ ...r, has_pdf: withPdf.has(r.id) }));
+}
+
+/** Raw bytes of an agreement's signed PDF, or null. Staff only (RLS). */
+export async function getAgreementPdf(agreementId: string): Promise<{ bytes: Uint8Array; name: string } | null> {
+  const session = await getSession();
+  requireRole(session, "owner", "employee");
+  const supabase = createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("agreement_files")
+    .select("file, contract_no")
+    .eq("agreement_id", agreementId)
+    .maybeSingle();
+  if (error || !data) return null;
+  const raw = (data as { file: string; contract_no: string | null }).file;
+  // PostgREST returns bytea as a "\x…" hex string.
+  const hex = raw.startsWith("\\x") ? raw.slice(2) : raw;
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.substr(i * 2, 2), 16);
+  return { bytes, name: `${(data as { contract_no: string | null }).contract_no ?? "sutartis"}.pdf` };
 }
