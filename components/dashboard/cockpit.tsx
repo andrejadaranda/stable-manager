@@ -141,7 +141,6 @@ export function Cockpit({
     { id: "needs", label: "Needs you", n: needs.length },
     { id: "week", label: "Week", n: 0 },
     ...(isOwner ? [{ id: "money", label: "Money", n: 0 }] : []),
-    { id: "horses", label: "Horses", n: 0 },
     { id: "clients", label: "Packages", n: 0 },
   ];
   const day = data.week[dayIdx] ?? data.week[0];
@@ -317,39 +316,6 @@ export function Cockpit({
               </Link>
             </section>
           )}
-
-          {/* HORSES */}
-          <section id="horses" className="scroll-mt-24 bg-white rounded-2xl border border-ink-100 p-4">
-            <div className="flex items-baseline justify-between">
-              <h2 className="font-serif font-semibold text-[19px] text-ink-900">Horses</h2>
-              <span className="text-[12px] text-ink-500">rides · last 4 weeks</span>
-            </div>
-            <div className="grid grid-cols-2 gap-2 mt-3">
-              {data.horses.map((h) => {
-                const max = Math.max(1, ...h.weeks);
-                const idle = h.rides === 0;
-                return (
-                  <Link key={h.id} href={`/dashboard/horses/${h.id}`}
-                    className={`rounded-xl border p-2.5 hover:border-brand-200 ${idle && h.idleDays !== null ? "border-saddle-100 bg-saddle-50/40" : "border-ink-100"}`}>
-                    <div className="flex justify-between items-center gap-2">
-                      <strong className="text-[13.5px] text-ink-900 truncate">{h.name}</strong>
-                      <span className={`text-[10px] font-bold ${idle ? (h.idleDays !== null ? "text-saddle-700" : "text-ink-400") : "text-brand-600"}`}>
-                        {idle ? (h.idleDays !== null ? "IDLE" : "NEW") : "OK"}
-                      </span>
-                    </div>
-                    <div className="flex items-end gap-0.5 h-6 mt-1.5" aria-hidden>
-                      {h.weeks.map((w, i) => (
-                        <span key={i} className={`flex-1 rounded-sm ${w ? "bg-brand-600" : "bg-ink-100"}`} style={{ height: w ? `${Math.max(20, (w / max) * 100)}%` : "3px" }} />
-                      ))}
-                    </div>
-                    <div className={`text-[11.5px] mt-1 ${idle && h.idleDays !== null ? "text-saddle-700" : "text-ink-500"}`}>
-                      {idle ? (h.idleDays !== null ? `${h.idleDays} days without work` : "No rides logged yet") : `${h.rides} ride${h.rides === 1 ? "" : "s"} in 30 days`}
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          </section>
 
           {/* CLIENTS */}
           <section id="clients" className="scroll-mt-24 bg-white rounded-2xl border border-ink-100 p-4">
