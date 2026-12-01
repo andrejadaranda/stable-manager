@@ -8,6 +8,7 @@ import Link from "next/link";
 import { requirePageRole } from "@/lib/auth/redirects";
 import { getMonthFinancials, type PerHorseFinancial } from "@/services/finance";
 import { MoneySubHeader, shiftYm, ymLabel, eur0 } from "@/components/finance/money-subheader";
+import { getHorseLessonWork, type HorseLessonWork } from "@/services/moneyHub";
 
 export const dynamic = "force-dynamic";
 
@@ -32,14 +33,33 @@ export default async function PerHorseProfitabilityPage({
   const ym1 = shiftYm(ym, -1);
   const ym2 = shiftYm(ym, -2);
 
-  const [thisMonth, prev1, prev2] = await Promise.all([
+  const [thisMonth, prev1, prev2, work0, work1, work2] = await Promise.all([
     getMonthFinancials(ym),
     getMonthFinancials(ym1),
     getMonthFinancials(ym2),
+    getHorseLessonWork(ym),
+    getHorseLessonWork(ym1),
+    getHorseLessonWork(ym2),
   ]);
 
-  const byHorse = new Map<string, { name: string; horseId: string; cur: PerHorseFinancial | null; p1: PerHorseFinancial | null; p2: PerHorseFinancial | null }>();
-  function ingest(rows: PerHorseFinancial[], slot: "cur" | "p1" | "p2") {
+  // Cash per horse (lesson payments + boarding) + the share of package
+  // lessons the horse actually worked that month.
+  function merge(fin: PerHorseFinancial[], work: HorseLessonWork[]): Array<PerHorseFinancial & { lessons: number }> {
+    const m = new Map<string, PerHorseFinancial & { lessons: number }>();
+    for (const r of fin) m.set(r.horseId, { ...r, lessons: 0 });
+    for (const w of work) {
+      const e = m.get(w.horseId) ?? { horseId: w.horseId, horseName: w.horseName, revenue: 0, expenses: 0, net: 0, lessons: 0 };
+      e.lessons = w.lessons;
+      e.revenue += w.packageValue;
+      e.net = e.revenue - e.expenses;
+      m.set(w.horseId, e);
+    }
+    return Array.from(m.values());
+  }
+  const cur = merge(thisMonth.perHorse, work0);
+  type Row = PerHorseFinancial & { lessons: number };
+  const byHorse = new Map<string, { name: string; horseId: string; cur: Row | null; p1: Row | null; p2: Row | null }>();
+  function ingest(rows: Row[], slot: "cur" | "p1" | "p2") {
     for (const r of rows) {
       const e = byHorse.get(r.horseId) ?? { name: r.horseName, horseId: r.horseId, cur: null, p1: null, p2: null };
       e.name = r.horseName || e.name;
@@ -47,15 +67,15 @@ export default async function PerHorseProfitabilityPage({
       byHorse.set(r.horseId, e);
     }
   }
-  ingest(thisMonth.perHorse, "cur");
-  ingest(prev1.perHorse, "p1");
-  ingest(prev2.perHorse, "p2");
+  ingest(cur, "cur");
+  ingest(merge(prev1.perHorse, work1), "p1");
+  ingest(merge(prev2.perHorse, work2), "p2");
   const rows = Array.from(byHorse.values()).sort((a, b) => (b.cur?.net ?? 0) - (a.cur?.net ?? 0));
 
   const totals = {
-    revenue: thisMonth.perHorse.reduce((a, r) => a + r.revenue, 0),
-    expenses: thisMonth.perHorse.reduce((a, r) => a + r.expenses, 0),
-    net: thisMonth.perHorse.reduce((a, r) => a + r.net, 0),
+    revenue: cur.reduce((a, r) => a + r.revenue, 0),
+    expenses: cur.reduce((a, r) => a + r.expenses, 0),
+    net: cur.reduce((a, r) => a + r.net, 0),
   };
   const maxAbs = Math.max(1, ...rows.flatMap((r) => [r.cur?.net, r.p1?.net, r.p2?.net].map((v) => Math.abs(v ?? 0))));
 
@@ -88,7 +108,7 @@ export default async function PerHorseProfitabilityPage({
                 <div className="flex-1 min-w-0">
                   <div className="text-[14.5px] font-semibold text-ink-900 truncate">{r.name}</div>
                   <div className="text-[12px] text-ink-500">
-                    earned {eur0(r.cur?.revenue ?? 0)} · cost {eur0(r.cur?.expenses ?? 0)}
+                    {r.cur?.lessons ? `${r.cur.lessons} lesson${r.cur.lessons === 1 ? "" : "s"} · ` : ""}earned {eur0(r.cur?.revenue ?? 0)} · cost {eur0(r.cur?.expenses ?? 0)}
                   </div>
                 </div>
                 <div className="flex items-end gap-[3px] h-8 shrink-0" aria-hidden>
@@ -105,7 +125,7 @@ export default async function PerHorseProfitabilityPage({
       )}
 
       <p className="text-[12px] text-ink-500 px-1 leading-relaxed">
-        Earned = lesson payments with this horse + its boarding paid. Cost = expenses tagged to this horse. Packages aren&apos;t counted here because they aren&apos;t tied to one horse. A negative month is a signal, not a verdict.
+        Earned = paid single lessons on this horse + its boarding paid + package lessons ridden on it that month (each worth its share of the package price). Cost = expenses tagged to this horse.
       </p>
     </div>
   );

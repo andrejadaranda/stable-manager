@@ -15,12 +15,12 @@ export function MonthInsight({ insight }: { insight: Insight }) {
 
   return (
     <section className="bg-white border border-ink-100 rounded-2xl shadow-soft p-5">
-      <h2 className="font-serif font-semibold text-[18px] text-ink-900 mb-1">Kodėl šį mėnesį tiek?</h2>
-      <p className="text-[12.5px] text-ink-500 mb-4">Palyginimas su praėjusiu mėnesiu — kas pasikeitė.</p>
+      <h2 className="font-serif font-semibold text-[18px] text-ink-900 mb-1">Why this month looks like this</h2>
+      <p className="text-[12.5px] text-ink-500 mb-4">Compared with last month — what changed.</p>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <Stat
-          label="Pajamos vs praeitas mėn."
+          label="Income vs last month"
           value={`${up ? "+" : "−"}${EUR.format(deltaAbs)}`}
           sub={`${EUR.format(insight.revenue)} vs ${EUR.format(insight.prevRevenue)}`}
           tone={up ? "ok" : "warn"}
@@ -28,13 +28,13 @@ export function MonthInsight({ insight }: { insight: Insight }) {
         <Stat
           label="Pravestos pamokos"
           value={`${insight.lessonsDelivered}`}
-          sub={`${lessonsDelta >= 0 ? "+" : ""}${lessonsDelta} vs praeitas (${insight.prevLessonsDelivered})`}
+          sub={`${lessonsDelta >= 0 ? "+" : ""}${lessonsDelta} vs last month (${insight.prevLessonsDelivered})`}
           tone={lessonsDelta >= 0 ? "ok" : "warn"}
         />
         <Stat
-          label="Jojusių klientų"
+          label="Clients who rode"
           value={`${insight.activeRiders}`}
-          sub={`${ridersDelta >= 0 ? "+" : ""}${ridersDelta} vs praeitas (${insight.prevActiveRiders})`}
+          sub={`${ridersDelta >= 0 ? "+" : ""}${ridersDelta} vs last month (${insight.prevActiveRiders})`}
           tone={ridersDelta >= 0 ? "ok" : "warn"}
         />
       </div>
@@ -42,7 +42,7 @@ export function MonthInsight({ insight }: { insight: Insight }) {
       {insight.quietClients.length > 0 ? (
         <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/60 p-3">
           <p className="text-[12.5px] font-semibold text-amber-900">
-            Nebejojo šį mėnesį ({insight.quietClients.length}) — jojo praeitą:
+            Rode last month but not this month ({insight.quietClients.length}):
           </p>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {insight.quietClients.map((c) => (
@@ -56,11 +56,11 @@ export function MonthInsight({ insight }: { insight: Insight }) {
             ))}
           </div>
           <p className="text-[11px] text-amber-800 mt-2">
-            Dažniausia mažesnių pajamų priežastis — rečiau jojantys klientai. Spustelk vardą, kad parašytum ar įvestum pamoką.
+            Lower income usually means clients riding less often. Tap a name to message them or book a lesson.
           </p>
         </div>
       ) : (
-        <p className="mt-4 text-[12.5px] text-ink-500">Visi praeito mėnesio klientai jojo ir šį mėnesį. 👍</p>
+        <p className="mt-4 text-[12.5px] text-ink-500">Everyone who rode last month rode this month too. 👍</p>
       )}
     </section>
   );

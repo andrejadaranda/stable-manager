@@ -44,6 +44,8 @@ const NAV: Record<Role, Item[]> = {
     // Money hub + the money tools, kept together at the bottom of the nav.
     { href: "/dashboard/finance",         label: "Money",           icon: <IconChart />, section: "Money" },
     { href: "/dashboard/team",            label: "Team",            icon: <IconShield />, section: "Manage" },
+    { href: "/dashboard/settings",        label: "Settings",        icon: <IconCog /> },
+    { href: "/dashboard/settings/profile", label: "My profile",     icon: <IconUsers /> },
   ],
   employee: [
     { href: "/dashboard",               label: "Overview",      icon: <IconHome /> },
@@ -51,6 +53,7 @@ const NAV: Record<Role, Item[]> = {
     { href: "/dashboard/horses",        label: "Horses",        icon: <IconHorse /> },
     { href: "/dashboard/clients",         label: "Clients",         icon: <IconUsers /> },
     { href: "/dashboard/chat",            label: "Messages",        icon: <IconChat />, feature: "chat", badgeKey: "inbox" },
+    { href: "/dashboard/settings/profile", label: "My profile",     icon: <IconCog />, section: "Account" },
   ],
   client: [
     { href: "/dashboard/my-lessons",   label: "My Lessons",  icon: <IconCal />      },
@@ -163,7 +166,7 @@ export function Sidebar({
               {ROLE_LABEL[role]}
             </p>
           </div>
-          <span className="text-ink-400 group-hover:text-brand-600 transition-colors">
+          <span className="hidden md:inline text-ink-400 group-hover:text-brand-600 transition-colors">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="12" cy="12" r="3"/>
               <path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14 3h-4l-.6 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2L10 21h4l.6-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/>
@@ -208,7 +211,8 @@ export function Sidebar({
           {items.map((item) => {
             const isActive =
               pathname === item.href ||
-              (item.href !== "/dashboard" && pathname.startsWith(item.href + "/")) ||
+              (item.href !== "/dashboard" && pathname.startsWith(item.href + "/") &&
+                !items.some((o) => o.href !== item.href && o.href.startsWith(item.href + "/") && (pathname === o.href || pathname.startsWith(o.href + "/")))) ||
               (item.href === "/dashboard" && pathname === "/dashboard");
             // Live badge count for this nav item. Only "inbox" is wired today;
             // additional badgeKey values can plug into the same prop API later.
@@ -254,8 +258,9 @@ export function Sidebar({
           })}
         </nav>
 
-        <div className="px-3 py-3 border-t border-ink-200/50 flex flex-col gap-1">
+        <div className="px-3 pt-3 pb-28 md:pb-3 border-t border-ink-200/50 flex flex-col gap-1">
           {role === "owner" && (
+            <div className="hidden md:block">
             <Link
               href="/dashboard/settings"
               className="flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] text-ink-600 hover:bg-white/70 hover:text-ink-900 transition-colors"
@@ -263,6 +268,7 @@ export function Sidebar({
               <span className="text-ink-400"><IconCog /></span>
               Settings
             </Link>
+            </div>
           )}
           <form action={logoutAction}>
             <button

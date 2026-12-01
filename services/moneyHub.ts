@@ -185,3 +185,40 @@ export async function getMoneyTrend(anchor: string, months = 6): Promise<TrendPo
     }
   }));
 }
+
+// ---------- Per-horse lesson work (2026-12-01) ----------------------------
+// Package lessons are paid up front, so cash-based finance gives the horse
+// €0 for them. For horse profitability we credit each delivered package
+// lesson with its share of the package (price ÷ lessons in the package),
+// in the month it was ridden. Also counts every lesson the horse worked.
+export type HorseLessonWork = { horseId: string; horseName: string; lessons: number; packageValue: number };
+
+export async function getHorseLessonWork(yearMonth: string): Promise<HorseLessonWork[]> {
+  const session = await getSession();
+  requireRole(session, "owner");
+  const [y, m] = yearMonth.split("-").map(Number);
+  if (!y || !m) return [];
+  const from = new Date(Date.UTC(y, m - 1, 1) - 86400000).toISOString();
+  const to = new Date(Date.UTC(y, m, 1) + 86400000).toISOString();
+  const supabase = createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("lessons")
+    .select("id, starts_at, status, horse_id, horse:horses(id, name), package:lesson_packages(price, total_lessons)")
+    .neq("status", "cancelled")
+    .not("horse_id", "is", null)
+    .gte("starts_at", from)
+    .lt("starts_at", to);
+  if (error) { console.error("getHorseLessonWork", error); return []; }
+  const monthOf = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit" }).format(new Date(iso)).slice(0, 7);
+  const map = new Map<string, HorseLessonWork>();
+  type Row = { starts_at: string; horse_id: string; horse: { id: string; name: string } | null; package: { price: number | null; total_lessons: number | null } | null };
+  for (const r of (data ?? []) as unknown as Row[]) {
+    if (monthOf(r.starts_at) !== yearMonth) continue;
+    const cur = map.get(r.horse_id) ?? { horseId: r.horse_id, horseName: r.horse?.name ?? "—", lessons: 0, packageValue: 0 };
+    cur.lessons += 1;
+    const p = r.package;
+    if (p && Number(p.total_lessons) > 0) cur.packageValue += Number(p.price ?? 0) / Number(p.total_lessons);
+    map.set(r.horse_id, cur);
+  }
+  return Array.from(map.values()).map((h) => ({ ...h, packageValue: Math.round(h.packageValue * 100) / 100 }));
+}

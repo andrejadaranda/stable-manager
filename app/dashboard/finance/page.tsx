@@ -75,7 +75,7 @@ export default async function FinancePage({
         />
         <ForecastStrip forecast={forecast} breakdown={forecastItems} />
         <MonthInsight insight={insight} />
-        <FinanceShell data={data} trend={trend} />
+        <FinanceShell data={data} trend={trend} hideHero />
       </div>
     );
   }

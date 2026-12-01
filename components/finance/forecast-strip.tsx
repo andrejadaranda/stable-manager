@@ -14,7 +14,7 @@ const FMT_EUR2 = new Intl.NumberFormat("en-IE", { style: "currency", currency: "
 const fmtDay = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
 const TYPE_LABEL: Record<string, string> = {
-  lesson: "Pamoka", boarding: "Pastatymas", charge: "Mokestis", package: "Abonementas", group_lesson: "Grupinė",
+  lesson: "Lesson", boarding: "Boarding", charge: "Charge", package: "Package", group_lesson: "Group lesson",
 };
 
 export function ForecastStrip({ forecast, breakdown }: { forecast: MonthForecast; breakdown?: ForecastBreakdown }) {
@@ -81,7 +81,7 @@ export function ForecastStrip({ forecast, breakdown }: { forecast: MonthForecast
       )}
 
       <p className="text-[11.5px] text-ink-400 mt-3">
-        Pending ir Projected spustelk — pamatysi tiksliai iš ko sudaryta. Projected juda automatiškai kai įvedi pamokas.
+        Tap Pending or Projected to see exactly what makes them up. Projected updates by itself as you add lessons.
       </p>
     </section>
   );

@@ -68,7 +68,7 @@ const CATEGORY_FILL: Record<string, string> = {
   other:         "bg-ink-400",
 };
 
-export function FinanceShell({ data, trend = [] }: { data: MonthFinancials; trend?: RevenueTrendPoint[] }) {
+export function FinanceShell({ data, trend = [], hideHero = false }: { data: MonthFinancials; trend?: RevenueTrendPoint[]; hideHero?: boolean }) {
   const router = useRouter();
   const sp = useSearchParams();
   const trendMax = Math.max(1, ...trend.map((t) => t.revenue));
@@ -85,7 +85,7 @@ export function FinanceShell({ data, trend = [] }: { data: MonthFinancials; tren
   return (
     <div className="flex flex-col gap-6">
       {/* Hero ------------------------------------------------- */}
-      <div className="flex items-end justify-between flex-wrap gap-4">
+      {!hideHero && <div className="flex items-end justify-between flex-wrap gap-4">
         <div className="min-w-0 flex flex-col items-start">
           <Link
             href="/dashboard"
@@ -119,7 +119,7 @@ export function FinanceShell({ data, trend = [] }: { data: MonthFinancials; tren
             focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500
           "
         />
-      </div>
+      </div>}
 
       {/* Summary hero — net profit + revenue/expenses split -- */}
       <div className="relative overflow-hidden rounded-3xl p-6 text-brand-50 shadow-lift bg-gradient-to-br from-brand-700 to-brand-900">
