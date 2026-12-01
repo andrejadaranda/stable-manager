@@ -14,7 +14,6 @@ import type { CalendarFarrierVisit } from "@/services/farrierVisits.pure";
 import type { CalendarPersonalEvent } from "@/services/calendarEvents.pure";
 import type { PackageSummaryRow } from "@/services/packages";
 import { setLessonStatusAction } from "@/app/dashboard/calendar/quick-actions";
-import { duplicateLessonAction } from "@/app/dashboard/calendar/actions";
 
 type Filter = "all" | "lessons" | "unpaid" | "care" | "personal";
 type Tone = "pkg" | "paid" | "due" | "grp" | "none" | "muted";
@@ -83,6 +82,7 @@ export function AgendaV2({
   onEventClick,
   onCreateAt,
   onNewEvent,
+  onBookNext,
 }: {
   days: Date[];
   weekKeys: string[];
@@ -103,6 +103,7 @@ export function AgendaV2({
   onEventClick: (e: CalendarPersonalEvent) => void;
   onCreateAt: (startsLocal: string, endsLocal: string) => void;
   onNewEvent: () => void;
+  onBookNext: (l: CalendarLesson) => void;
 }) {
   const router = useRouter();
   const search = useSearchParams();
@@ -244,19 +245,6 @@ export function AgendaV2({
       const r = await setLessonStatusAction(sel.id, status);
       if (!r.ok) { setErr(r.error); return; }
       closeSheet();
-      router.refresh();
-    });
-  }
-  function repeat() {
-    if (!sel) return;
-    setErr(null);
-    startBusy(async () => {
-      const fd = new FormData();
-      fd.set("lesson_id", sel.id);
-      const r = await duplicateLessonAction({ error: null, success: false }, fd);
-      if (r.error) { setErr(r.error); return; }
-      closeSheet();
-      if (r.day) router.push(`/dashboard/calendar?view=day&date=${r.day}`);
       router.refresh();
     });
   }
@@ -533,9 +521,9 @@ export function AgendaV2({
                 className="h-16 rounded-2xl bg-ink-50 text-brand-700 text-[11.5px] font-semibold flex flex-col items-center justify-center gap-1">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>Move
               </button>
-              <button type="button" disabled={busy} onClick={repeat}
-                className="h-16 rounded-2xl bg-ink-50 text-brand-700 text-[11.5px] font-semibold flex flex-col items-center justify-center gap-1 disabled:opacity-50">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M17 1l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14" /></svg>Next week
+              <button type="button" disabled={busy} onClick={() => { const l = sel; closeSheet(); onBookNext(l); }}
+                className="h-16 rounded-2xl bg-ink-50 text-brand-700 text-[11px] leading-tight font-semibold flex flex-col items-center justify-center gap-1 disabled:opacity-50 px-1 text-center">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M12 5v14M5 12h14" /></svg>Book next
               </button>
             </div>
 

@@ -583,6 +583,23 @@ export function CalendarShell({
           onEventClick={handleEventClick}
           onCreateAt={handleCreateAt}
           onNewEvent={() => setEventSlot(seedSlotForDay(dayKey))}
+          onBookNext={(l) => {
+            if (!editable) return;
+            // Same client/horse/service/price, same time one week later —
+            // the create form opens prefilled so the time can be adjusted.
+            const p2 = (n: number) => String(n).padStart(2, "0");
+            const loc = (iso: string) => {
+              const d = new Date(new Date(iso).getTime() + 7 * 86400000);
+              return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}`;
+            };
+            setCreatePrefill({
+              clientId: l.client?.id ?? undefined,
+              horseId: l.horse?.id ?? undefined,
+              serviceId: l.service_id ?? undefined,
+              price: l.package_id ? null : l.price,
+            });
+            setSlot({ startsLocal: loc(l.starts_at), endsLocal: loc(l.ends_at) });
+          }}
         />
       </div>
 
