@@ -161,16 +161,6 @@ export function Cockpit({
           {headline}{firstName ? `, ${firstName}` : ""}.
         </h1>
         <p className="text-[13.5px] md:text-[14.5px] leading-relaxed text-brand-100 mt-1.5 max-w-2xl">{brief}</p>
-        {first && (
-          <button
-            type="button"
-            onClick={() => { setOpen(first.key); document.getElementById("needs")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
-            className="mt-3.5 w-full md:w-auto min-h-[48px] rounded-2xl bg-white text-brand-700 text-[14px] font-bold flex items-center justify-between gap-4 px-4 hover:bg-brand-50"
-          >
-            <span className="text-left">Start here: {first.title.toLowerCase()}</span>
-            <span className="text-[12px] font-semibold text-brand-500 shrink-0">Show ›</span>
-          </button>
-        )}
       </header>
 
       {/* JUMP */}
