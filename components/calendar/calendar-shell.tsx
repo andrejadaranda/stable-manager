@@ -17,7 +17,7 @@
 // the same week. Day selection stays client-side so toggling between
 // views is instant and doesn't trigger server round trips.
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { addDays, fmtISODate, fmtTime } from "@/lib/utils/dates";
@@ -36,6 +36,7 @@ import { WeekGrid } from "./week-grid";
 import { DayGrid } from "./day-grid";
 import { AgendaV2 } from "./agenda-v2";
 import { LessonEditSheet } from "./lesson-edit-sheet";
+import { LessonCreateSheet } from "./lesson-create-sheet";
 import { rescheduleLessonAction } from "@/app/dashboard/calendar/reschedule-action";
 import { HelpHint } from "@/components/ui";
 
@@ -119,6 +120,16 @@ export function CalendarShell({
   const [slot,    setSlot]    = useState<Slot | null>(null);
   const [selected, setSelected] = useState<CalendarLesson | null>(null);
   const [quickEdit, setQuickEdit] = useState<CalendarLesson | null>(null);
+  // Phones get the simple New-lesson sheet; "more options" falls back to the full form.
+  const [fullCreate, setFullCreate] = useState(false);
+  const [isPhone, setIsPhone] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const f = () => setIsPhone(mq.matches);
+    f();
+    mq.addEventListener?.("change", f);
+    return () => mq.removeEventListener?.("change", f);
+  }, []);
   // "Book again" prefill for the create modal (client/horse/service/price from
   // an existing lesson; day + time are picked fresh).
   const [createPrefill, setCreatePrefill] = useState<
@@ -617,6 +628,20 @@ export function CalendarShell({
 
       {/* Create modal ------------------------------------------------ */}
       {slot && (
+        isPhone && !fullCreate ? (
+          <LessonCreateSheet
+            clients={clients}
+            horses={horses}
+            trainers={trainers}
+            services={services}
+            arenas={arenas}
+            activePackagesByClient={activePackagesByClient}
+            initial={slot.startsLocal ? slot : undefined}
+            prefill={createPrefill ?? undefined}
+            onClose={() => { setSlot(null); setCreatePrefill(null); }}
+            onFullForm={() => setFullCreate(true)}
+          />
+        ) : (
         <CreateLessonForm
           clients={clients}
           horses={horses}
@@ -624,10 +649,11 @@ export function CalendarShell({
           services={services}
           arenas={arenas}
           activePackagesByClient={activePackagesByClient}
-          onClose={() => { setSlot(null); setCreatePrefill(null); }}
+          onClose={() => { setSlot(null); setCreatePrefill(null); setFullCreate(false); }}
           initial={slot.startsLocal ? slot : undefined}
           prefill={createPrefill ?? undefined}
         />
+        )
       )}
 
       {/* Personal event create / edit / view dialog ------------------ */}

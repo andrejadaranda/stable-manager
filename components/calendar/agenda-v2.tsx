@@ -467,7 +467,7 @@ export function AgendaV2({
             </div>
           )}
           <button type="button" aria-label="Add" aria-expanded={fabOpen} onClick={() => setFabOpen((v) => !v)}
-            className="fixed right-4 bottom-6 z-50 w-[58px] h-[58px] rounded-[18px] bg-brand-600 text-white inline-flex items-center justify-center shadow-lift">
+            className="fixed right-4 bottom-6 z-30 w-[58px] h-[58px] rounded-[18px] bg-brand-600 text-white inline-flex items-center justify-center shadow-lift">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden
               style={{ transform: fabOpen ? "rotate(45deg)" : "none", transition: "transform .15s" }}><path d="M12 5v14M5 12h14" /></svg>
           </button>
