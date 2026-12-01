@@ -30,6 +30,8 @@ export type HorseRow = {
   unique_number: string | null;
   /** Height in centimetres measured at the withers (European convention). Range 80-220. */
   height_cm:     number | null;
+  /** Departure date (YYYY-MM-DD). In the past = the horse has left the stable. */
+  boarding_end_date?: string | null;
   created_at: string;
   updated_at: string;
 };

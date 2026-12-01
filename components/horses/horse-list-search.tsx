@@ -15,12 +15,20 @@ import { HorseList } from "./horse-list";
 
 export function HorseListWithSearch({ horses }: { horses: HorseWithWeeklyWorkload[] }) {
   const [q, setQ] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "retired">("all");
+  // Default "At stable" hides horses that have LEFT (departure date in the
+  // past) — they stay one tap away under "Departed" with their history.
+  const [statusFilter, setStatusFilter] = useState<"stable" | "active" | "retired" | "departed">("stable");
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Vilnius" });
+  const isDeparted = (h: HorseWithWeeklyWorkload) => !!h.boarding_end_date && h.boarding_end_date < today;
+  const departedCount = horses.filter(isDeparted).length;
 
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return horses.filter((h) => {
       // Status filter
+      const gone = isDeparted(h);
+      if (statusFilter === "departed") { if (!gone) return false; }
+      else if (gone) return false;
       if (statusFilter === "active"  && !h.active) return false;
       if (statusFilter === "retired" &&  h.active) return false;
       // Search: name OR breed substring match
@@ -29,13 +37,14 @@ export function HorseListWithSearch({ horses }: { horses: HorseWithWeeklyWorkloa
       if (h.breed?.toLowerCase().includes(needle)) return true;
       return false;
     });
-  }, [horses, q, statusFilter]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [horses, q, statusFilter, today]);
 
   return (
     <div className="flex flex-col gap-4">
       {/* Chips above, search below — unified pattern with clients page. */}
       <div className="flex items-center gap-2 flex-wrap">
-        {(["all", "active", "retired"] as const).map((s) => (
+        {(departedCount > 0 ? (["stable", "active", "retired", "departed"] as const) : (["stable", "active", "retired"] as const)).map((s) => (
           <button
             key={s}
             type="button"
@@ -46,7 +55,7 @@ export function HorseListWithSearch({ horses }: { horses: HorseWithWeeklyWorkloa
                 : "bg-white text-ink-700 hover:bg-ink-100/60 ring-1 ring-ink-200"
             }`}
           >
-            {s === "all" ? "All" : s === "active" ? "Active" : "Retired"}
+            {s === "stable" ? "At stable" : s === "active" ? "Active" : s === "retired" ? "Retired" : `Departed · ${departedCount}`}
           </button>
         ))}
       </div>
@@ -72,7 +81,7 @@ export function HorseListWithSearch({ horses }: { horses: HorseWithWeeklyWorkloa
         </svg>
       </div>
 
-      {(q.trim() || statusFilter !== "all") && (
+      {(q.trim() || statusFilter !== "stable") && (
         <p className="text-[12px] text-ink-500 -mt-1.5">
           Showing {filtered.length} of {horses.length}
         </p>
