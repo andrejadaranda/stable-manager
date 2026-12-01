@@ -389,9 +389,14 @@ export default async function ClientDetailPage({
           </Section>
         )}
 
-        <Section id="charges" title="Other charges" summary={miscCharges.length ? `${miscCharges.length} on record` : "Farrier, vet, transport…"}>
-          <ChargesPanel clientId={client.id} charges={miscCharges} isOwner={session.role === "owner"} />
-        </Section>
+        {/* Farrier/vet/transport charges only apply to horse owners — riders
+            without their own horse never see this section (unless an old
+            charge already exists on their account). */}
+        {(isHorseOwner || miscCharges.length > 0) && (
+          <Section id="charges" title="Other charges" summary={miscCharges.length ? `${miscCharges.length} on record` : "Farrier, vet, transport…"}>
+            <ChargesPanel clientId={client.id} charges={miscCharges} isOwner={session.role === "owner"} />
+          </Section>
+        )}
 
         <Section id="agreements" title="Agreements" summary={agreements.length ? `${agreements.length} on record` : "None signed yet"}>
           <AgreementsPanel clientId={client.id} agreements={agreements} hasBoardedHorses={boardingCharges.length > 0} isOwner={session.role === "owner"} />
