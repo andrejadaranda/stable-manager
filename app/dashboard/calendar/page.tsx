@@ -17,6 +17,7 @@ import { CalendarViewToggle } from "@/components/calendar/view-toggle";
 import { CalendarSearchButton } from "@/components/calendar/calendar-search-button";
 import { TimeOffPanel } from "@/components/calendar/time-off-panel";
 import { FarrierPanel } from "@/components/calendar/farrier-panel";
+import { MonthMobile } from "@/components/calendar/month-mobile";
 import { EmptyState } from "@/components/ui";
 
 export default async function CalendarPage({
@@ -67,6 +68,22 @@ export default async function CalendarPage({
     const next = new Date(ref.getFullYear(), ref.getMonth() + 1, 1);
     return (
       <div className="flex flex-col gap-5">
+        <div className="md:hidden">
+          <MonthMobile
+            lessons={mLessons}
+            farrierVisits={mFarrier ?? []}
+            blocks={mBlocks ?? []}
+            personalEvents={mEvents ?? []}
+            gridStartISO={gridStart.toISOString()}
+            monthIndex={ref.getMonth()}
+            monthLabel={monthFirst.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}
+            basePath="/dashboard/calendar"
+            prevDate={fmtISODate(prev)}
+            nextDate={fmtISODate(next)}
+            todayKey={new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Vilnius", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date())}
+          />
+        </div>
+        <div className="hidden md:flex flex-col gap-5">
         <div className="flex items-center justify-between gap-3">
           <CalendarViewToggle view="month" weekDate={refDate} monthDate={refDate} basePath="/dashboard/calendar" />
           <CalendarSearchButton />
@@ -90,6 +107,7 @@ export default async function CalendarPage({
           activePackagesByClient={mPackages ?? {}}
           editable
         />
+        </div>
         <TimeOffPanel blocks={mBlocks ?? []} />
       </div>
     );
