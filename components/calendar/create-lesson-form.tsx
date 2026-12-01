@@ -842,7 +842,7 @@ export function CreateLessonForm({
               straight to it to fix, and offers a deliberate override. */}
           {state.conflict && state.conflict.items.length > 0 && (
             <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 flex flex-col gap-2">
-              <p className="text-[12.5px] font-medium text-rose-900">Persidengia su:</p>
+              <p className="text-[12.5px] font-medium text-rose-900">Overlaps with:</p>
               <ul className="flex flex-col gap-1">
                 {state.conflict.items.map((it) => (
                   <li key={it.id} className="text-[12px] text-rose-900 flex items-center justify-between gap-2">
@@ -851,7 +851,7 @@ export function CreateLessonForm({
                       href={`/dashboard/calendar?date=${it.day}`}
                       className="shrink-0 font-medium text-rose-700 underline hover:text-rose-900"
                     >
-                      Atidaryti →
+                      Open →
                     </a>
                   </li>
                 ))}
@@ -862,7 +862,7 @@ export function CreateLessonForm({
                   onClick={submitWithOverride}
                   className="self-start h-9 px-3.5 rounded-xl text-[13px] font-medium bg-rose-600 text-white hover:bg-rose-700"
                 >
-                  Sukurti vis tiek
+                  Create anyway
                 </button>
               )}
             </div>

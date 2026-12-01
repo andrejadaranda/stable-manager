@@ -184,30 +184,30 @@ export function FarrierPanel({
                             // Stable's own horse — the cost is just the stable's
                             // expense. There's no owner to collect from, so no
                             // "paid" action. Shown muted for clarity.
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-ink-100 text-ink-500" title="Jūsų žirgas — tai jūsų išlaida, grąžinimo nėra">
-                              jūsų išlaida
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-ink-100 text-ink-500" title="Your own horse — this is your expense, nothing to collect">
+                              your expense
                             </span>
                           ) : h.paid_at ? (
                             editable ? (
                               <button type="button" disabled={pending}
                                 onClick={() => handleTogglePaid(v.id, h.id, false)}
-                                title={h.owner_name ? `${h.owner_name} grąžino` : "Savininkas grąžino"}
+                                title={h.owner_name ? `${h.owner_name} paid you back` : "Owner paid you back"}
                                 className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 disabled:opacity-50">
-                                Grąžino ✓
+                                Paid back ✓
                               </button>
                             ) : (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">Grąžino ✓</span>
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">Paid back ✓</span>
                             )
                           ) : (
                             editable ? (
                               <button type="button" disabled={pending}
                                 onClick={() => handleTogglePaid(v.id, h.id, true)}
-                                title={h.owner_name ? `Pažymėti, kad ${h.owner_name} grąžino už žirgą` : "Pažymėti, kad savininkas grąžino"}
+                                title={h.owner_name ? `Mark that ${h.owner_name} paid you back` : "Mark that the owner paid you back"}
                                 className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-ink-100 text-ink-600 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50">
-                                Grąžino?
+                                Owner paid?
                               </button>
                             ) : (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">Savininkas skolingas</span>
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">Owner owes</span>
                             )
                           )
                         )}
@@ -382,7 +382,7 @@ function CareVisitModal({
             </div>
           )}
           <span className="text-[12px] text-ink-500">
-            Boarderio žirgui „Cost €" = savininko skola (jis mato vizitą ir sumą, gali grąžinti). Jūsų paties žirgui tai tik jūsų išlaida — grąžinimo nebus.
+            For a boarder's horse, "Cost €" is what the owner owes you (they see the visit and the amount). For your own horses it's simply your expense.
           </span>
         </div>
 
