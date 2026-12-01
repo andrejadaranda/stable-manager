@@ -11,14 +11,14 @@ import { HorsePhotoField } from "@/components/horses/horse-photo-field";
 
 const initial: UpdateHorseState = { error: null, success: false };
 
-export function EditHorseButton({ horse }: { horse: HorseRow }) {
+export function EditHorseButton({ horse, className }: { horse: HorseRow; className?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm font-medium text-neutral-800 hover:bg-neutral-100"
+        className={className ?? "rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm font-medium text-neutral-800 hover:bg-neutral-100"}
       >
         Edit
       </button>
@@ -38,238 +38,160 @@ function EditHorseDialog({
     updateHorseAction,
     initial,
   );
+  const h = horse as HorseRow & {
+    breed?: string | null; date_of_birth?: string | null; color?: string | null; sex?: string | null;
+    height_cm?: number | null; discipline?: string | null; microchip_id?: string | null; passport_no?: string | null;
+    fei_id?: string | null; sire_name?: string | null; dam_name?: string | null; photo_url?: string | null;
+    backup_contact_name?: string | null; backup_contact_phone?: string | null; backup_contact_relation?: string | null;
+  };
+  const [sex, setSex] = useState<string>(h.sex ?? "");
+  const [active, setActive] = useState<boolean>(!!horse.active);
 
   useEffect(() => {
     if (state.success) onClose();
   }, [state.success, onClose]);
 
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, []);
+
+  const chip = (on: boolean) =>
+    `h-9 px-3.5 rounded-full text-[13px] font-semibold border ${on ? "bg-brand-700 border-brand-700 text-white" : "bg-white border-ink-200 text-ink-700"}`;
+
   return (
-    <form
-      action={formAction}
-      className="fixed inset-0 z-30 flex items-start justify-center pt-8 md:pt-16 bg-black/40 backdrop-blur-sm overflow-y-auto"
-    >
-      <div className="bg-white rounded-xl shadow-xl border border-neutral-200 p-6 w-full max-w-md flex flex-col gap-3.5 max-h-[calc(100vh-4rem)] overflow-y-auto my-auto">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold">Edit horse</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-sm text-neutral-500 hover:text-neutral-900"
-          >
-            ✕
-          </button>
+    <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label="Edit horse">
+      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-ink-900/40" />
+      <form
+        action={formAction}
+        className="absolute inset-x-0 bottom-0 md:inset-auto md:left-1/2 md:top-10 md:-translate-x-1/2 md:w-[560px] bg-white rounded-t-[22px] md:rounded-2xl max-h-[94dvh] md:max-h-[calc(100dvh-5rem)] flex flex-col"
+      >
+        <div className="px-4 pt-3 pb-2.5 border-b border-ink-100 flex items-center justify-between gap-3">
+          <div className="font-serif text-[20px] font-semibold text-ink-900">Edit {horse.name}</div>
+          <button type="button" onClick={onClose} className="h-9 px-3 rounded-full bg-ink-50 text-[13px] font-semibold text-ink-700">Close</button>
         </div>
 
-        <input type="hidden" name="horse_id" value={horse.id} />
+        <div className="flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-5">
+          <input type="hidden" name="horse_id" value={horse.id} />
+          <input type="hidden" name="sex" value={sex} />
+          <input type="hidden" name="status" value={active ? "active" : "inactive"} />
 
-        <Field label="Name" name="name" type="text" required defaultValue={horse.name} />
+          {/* BASICS */}
+          <section className="flex flex-col gap-3">
+            <HorsePhotoField horseId={horse.id} initialUrl={h.photo_url ?? null} />
+            <Field label="Name" name="name" type="text" required defaultValue={horse.name} />
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Breed" name="breed" type="text" defaultValue={h.breed ?? ""} placeholder="e.g. Trakehner" />
+              <Field label="Born" name="date_of_birth" type="date" defaultValue={h.date_of_birth ?? ""} />
+            </div>
+            <div>
+              <div className={LABEL}>Sex</div>
+              <div className="flex flex-wrap gap-1.5">
+                {[["mare", "Mare"], ["gelding", "Gelding"], ["stallion", "Stallion"], ["colt", "Colt"], ["filly", "Filly"]].map(([v, l]) => (
+                  <button key={v} type="button" onClick={() => setSex(sex === v ? "" : v)} className={chip(sex === v)}>{l}</button>
+                ))}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Colour" name="color" type="text" defaultValue={h.color ?? ""} placeholder="bay, grey…" />
+              <Field label="Height (cm)" name="height_cm" type="number" min="80" max="220" step="1" inputMode="numeric"
+                defaultValue={h.height_cm != null ? String(h.height_cm) : ""} placeholder="165" />
+            </div>
+          </section>
 
-        {/* Identity / pedigree basics */}
-        <fieldset className="border-t border-neutral-200 pt-3.5 mt-1 flex flex-col gap-2.5">
-          <legend className="text-[10px] uppercase tracking-[0.14em] font-semibold text-neutral-500 px-1">
-            Identity
-          </legend>
-          <div className="grid grid-cols-2 gap-2.5">
-            <Field
-              label="Breed"
-              name="breed"
-              type="text"
-              defaultValue={(horse as HorseRow & { breed?: string | null }).breed ?? ""}
-              placeholder="e.g. Trakehner, Russian Trotter…"
-            />
-            <Field
-              label="Date of birth"
-              name="date_of_birth"
-              type="date"
-              defaultValue={(horse as HorseRow & { date_of_birth?: string | null }).date_of_birth ?? ""}
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-2.5">
-            <Field
-              label="Color"
-              name="color"
-              type="text"
-              defaultValue={(horse as HorseRow & { color?: string | null }).color ?? ""}
-              placeholder="bay, chestnut, grey…"
-            />
-            <label className="flex flex-col gap-1.5 text-sm">
-              <span className="text-neutral-700 font-medium">Sex</span>
-              <select
-                name="sex"
-                defaultValue={(horse as HorseRow & { sex?: string | null }).sex ?? ""}
-                className="border border-neutral-300 rounded-md px-3 py-2 text-sm bg-white"
-              >
-                <option value="">—</option>
-                <option value="mare">Mare</option>
-                <option value="gelding">Gelding</option>
-                <option value="stallion">Stallion</option>
-                <option value="colt">Colt</option>
-                <option value="filly">Filly</option>
-              </select>
-            </label>
-          </div>
-          <div className="grid grid-cols-2 gap-2.5">
-            <Field
-              label="Height (cm)"
-              name="height_cm"
-              type="number"
-              min="80"
-              max="220"
-              step="1"
-              defaultValue={(horse as HorseRow & { height_cm?: number | null }).height_cm != null ? String((horse as HorseRow & { height_cm?: number | null }).height_cm) : ""}
-              placeholder="165"
-            />
-            <Field
-              label="Discipline"
-              name="discipline"
-              type="text"
-              defaultValue={(horse as HorseRow & { discipline?: string | null }).discipline ?? ""}
-              placeholder="dressage, jumping, hack…"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-2.5">
-            <Field
-              label="Microchip"
-              name="microchip_id"
-              type="text"
-              defaultValue={(horse as HorseRow & { microchip_id?: string | null }).microchip_id ?? ""}
-              placeholder="15-digit chip ID"
-            />
-            <Field
-              label="Passport no."
-              name="passport_no"
-              type="text"
-              defaultValue={(horse as HorseRow & { passport_no?: string | null }).passport_no ?? ""}
-              placeholder="EU passport number"
-            />
-          </div>
-          <Field
-            label="FEI ID (optional)"
-            name="fei_id"
-            type="text"
-            defaultValue={(horse as HorseRow & { fei_id?: string | null }).fei_id ?? ""}
-            placeholder="Only if competition-registered"
-          />
-        </fieldset>
+          {/* WORK */}
+          <section className="flex flex-col gap-3">
+            <div className="text-[11px] font-bold tracking-wider text-ink-400">WORK</div>
+            <div className="flex gap-1.5">
+              <button type="button" onClick={() => setActive(true)} className={chip(active)}>Active</button>
+              <button type="button" onClick={() => setActive(false)} className={chip(!active)}>Inactive / retired</button>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Max lessons a day" name="daily_lesson_limit" type="number" min="0" step="1" inputMode="numeric" defaultValue={String(horse.daily_lesson_limit)} />
+              <Field label="Max lessons a week" name="weekly_lesson_limit" type="number" min="0" step="1" inputMode="numeric" defaultValue={String(horse.weekly_lesson_limit)} />
+            </div>
+          </section>
 
-        {/* Lineage */}
-        <fieldset className="border-t border-neutral-200 pt-3.5 mt-1 flex flex-col gap-2.5">
-          <legend className="text-[10px] uppercase tracking-[0.14em] font-semibold text-neutral-500 px-1">
-            Lineage
-          </legend>
-          <div className="grid grid-cols-2 gap-2.5">
-            <Field
-              label="Sire (father)"
-              name="sire_name"
-              type="text"
-              defaultValue={(horse as HorseRow & { sire_name?: string | null }).sire_name ?? ""}
-              placeholder="e.g. Galoubet A"
-            />
-            <Field
-              label="Dam (mother)"
-              name="dam_name"
-              type="text"
-              defaultValue={(horse as HorseRow & { dam_name?: string | null }).dam_name ?? ""}
-              placeholder="e.g. Indiana"
-            />
-          </div>
-        </fieldset>
+          {/* PAPERS */}
+          <details className="group rounded-2xl border border-ink-100 px-3.5 py-3">
+            <summary className="list-none cursor-pointer flex items-center justify-between text-[14px] font-semibold text-ink-900">
+              Papers &amp; pedigree <span className="text-ink-400 transition-transform group-open:rotate-90">›</span>
+            </summary>
+            <div className="mt-3 flex flex-col gap-3">
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Microchip" name="microchip_id" type="text" defaultValue={h.microchip_id ?? ""} placeholder="15 digits" />
+                <Field label="Passport no." name="passport_no" type="text" defaultValue={h.passport_no ?? ""} />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Sire (father)" name="sire_name" type="text" defaultValue={h.sire_name ?? ""} />
+                <Field label="Dam (mother)" name="dam_name" type="text" defaultValue={h.dam_name ?? ""} />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Discipline" name="discipline" type="text" defaultValue={h.discipline ?? ""} placeholder="jumping, dressage…" />
+                <Field label="FEI ID" name="fei_id" type="text" defaultValue={h.fei_id ?? ""} placeholder="if registered" />
+              </div>
+            </div>
+          </details>
 
-        <label className="flex flex-col gap-1.5 text-sm">
-          <span className="text-neutral-700 font-medium">Status</span>
-          <select
-            name="status"
-            defaultValue={horse.active ? "active" : "inactive"}
-            className="border border-neutral-300 rounded-md px-3 py-2 text-sm bg-white"
-          >
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-          </select>
-        </label>
+          {/* NOTES */}
+          <details className="group rounded-2xl border border-ink-100 px-3.5 py-3">
+            <summary className="list-none cursor-pointer flex items-center justify-between text-[14px] font-semibold text-ink-900">
+              Notes &amp; client bio <span className="text-ink-400 transition-transform group-open:rotate-90">›</span>
+            </summary>
+            <div className="mt-3 flex flex-col gap-3">
+              <label className="flex flex-col gap-1">
+                <span className={LABEL}>Private notes (staff only)</span>
+                <textarea name="notes" rows={3} defaultValue={horse.notes ?? ""} className={INPUT + " py-2 h-auto"} />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className={LABEL}>Bio clients see</span>
+                <textarea name="public_bio" rows={3} maxLength={600} defaultValue={horse.public_bio ?? ""}
+                  placeholder="e.g. Chestnut mare with a white blaze, loves carrots, great with beginners."
+                  className={INPUT + " py-2 h-auto"} />
+              </label>
+            </div>
+          </details>
 
-        <Field
-          label="Max lessons per day"
-          name="daily_lesson_limit"
-          type="number"
-          min="0"
-          step="1"
-          defaultValue={String(horse.daily_lesson_limit)}
-        />
-        <Field
-          label="Max lessons per week"
-          name="weekly_lesson_limit"
-          type="number"
-          min="0"
-          step="1"
-          defaultValue={String(horse.weekly_lesson_limit)}
-        />
+          {/* BACKUP CONTACT */}
+          <details className="group rounded-2xl border border-ink-100 px-3.5 py-3">
+            <summary className="list-none cursor-pointer flex items-center justify-between text-[14px] font-semibold text-ink-900">
+              Emergency contact <span className="text-ink-400 transition-transform group-open:rotate-90">›</span>
+            </summary>
+            <div className="mt-3 flex flex-col gap-3">
+              <p className="text-[12px] text-ink-500 -mt-1">Who to call if the owner can&apos;t be reached.</p>
+              <Field label="Name" name="backup_contact_name" type="text" defaultValue={h.backup_contact_name ?? ""} />
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Phone" name="backup_contact_phone" type="tel" defaultValue={h.backup_contact_phone ?? ""} placeholder="+370 6…" />
+                <Field label="Who is it" name="backup_contact_relation" type="text" defaultValue={h.backup_contact_relation ?? ""} placeholder="vet, partner…" />
+              </div>
+            </div>
+          </details>
 
-        <label className="flex flex-col gap-1.5 text-sm">
-          <span className="text-neutral-700 font-medium">Notes (private)</span>
-          <textarea
-            name="notes"
-            rows={2}
-            defaultValue={horse.notes ?? ""}
-            placeholder="Internal notes — only staff see this."
-            className="border border-neutral-300 rounded-md px-3 py-2 text-sm"
-          />
-        </label>
+          {state.error && (
+            <p role="alert" className="text-[13px] text-alert-700 bg-alert-50 rounded-xl px-3 py-2">{state.error}</p>
+          )}
+        </div>
 
-        <HorsePhotoField
-          horseId={horse.id}
-          initialUrl={(horse as HorseRow & { photo_url?: string | null }).photo_url ?? null}
-        />
-
-        <label className="flex flex-col gap-1.5 text-sm">
-          <span className="text-neutral-700 font-medium">Public bio</span>
-          <textarea
-            name="public_bio"
-            rows={3}
-            maxLength={600}
-            defaultValue={horse.public_bio ?? ""}
-            placeholder="Visible to clients on their portal. e.g. 'Bella is a chestnut mare with a white blaze. She loves carrots and is great with beginners.'"
-            className="border border-neutral-300 rounded-md px-3 py-2 text-sm"
-          />
-          <span className="text-[11px] text-neutral-500">
-            Helps young riders recognise the horse before their lesson.
-          </span>
-        </label>
-
-        {/* Backup contact — when the owner can't be reached */}
-        <fieldset className="border-t border-neutral-200 pt-3.5 mt-1 flex flex-col gap-2.5">
-          <legend className="text-[10px] uppercase tracking-[0.14em] font-semibold text-neutral-500 px-1">
-            Backup contact
-          </legend>
-          <p className="text-[11px] text-neutral-500 -mt-1">
-            Who do we call when the owner is unreachable (vet decisions, transport, end-of-life). Survives ownership changes.
-          </p>
-          <Field label="Name" name="backup_contact_name" type="text" defaultValue={(horse as HorseRow & { backup_contact_name?: string | null }).backup_contact_name ?? ""} placeholder="e.g. Eva Müller" />
-          <Field label="Phone" name="backup_contact_phone" type="tel" defaultValue={(horse as HorseRow & { backup_contact_phone?: string | null }).backup_contact_phone ?? ""} placeholder="+370 6…" />
-          <Field label="Relationship" name="backup_contact_relation" type="text" defaultValue={(horse as HorseRow & { backup_contact_relation?: string | null }).backup_contact_relation ?? ""} placeholder="vet, neighbour, partner…" />
-        </fieldset>
-
-        <Submit />
-        {state.error && (
-          <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-2">
-            {state.error}
-          </p>
-        )}
-      </div>
-    </form>
+        <div className="px-4 pt-2 pb-[max(16px,env(safe-area-inset-bottom))] border-t border-ink-100">
+          <Submit />
+        </div>
+      </form>
+    </div>
   );
 }
+
+const LABEL = "text-[11px] font-bold tracking-wider text-ink-400 uppercase mb-1";
+const INPUT = "h-11 rounded-xl border border-ink-200 bg-white px-3 text-[15px] text-ink-900 placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-brand-200";
 
 function Field(
   props: React.InputHTMLAttributes<HTMLInputElement> & { label: string },
 ) {
   const { label, ...rest } = props;
   return (
-    <label className="flex flex-col gap-1.5 text-sm">
-      <span className="text-neutral-700 font-medium">{label}</span>
-      <input
-        className="border border-neutral-300 rounded-md px-3 py-2 text-sm placeholder:text-neutral-400"
-        {...rest}
-      />
+    <label className="flex flex-col gap-1 min-w-0">
+      <span className={LABEL}>{label}</span>
+      <input className={INPUT + " w-full"} {...rest} />
     </label>
   );
 }
@@ -280,9 +202,9 @@ function Submit() {
     <button
       type="submit"
       disabled={pending}
-      className="mt-2 rounded-md bg-brand-600 text-white py-2.5 text-sm font-medium hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed"
+      className="w-full h-12 rounded-2xl bg-brand-700 text-white text-[15px] font-semibold disabled:opacity-50"
     >
-      {pending ? "Saving…" : "Save changes"}
+      {pending ? "Saving…" : "Save"}
     </button>
   );
 }

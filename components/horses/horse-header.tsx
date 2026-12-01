@@ -57,8 +57,8 @@ export function HorseHeader({
           <h1 className="font-serif text-[26px] font-semibold leading-tight truncate">{horse.name}</h1>
           {meta && <div className="text-[12.5px] text-brand-200">{meta}</div>}
         </div>
-        <div className="shrink-0 [&_button]:!rounded-xl [&_button]:!border-white/30 [&_button]:!bg-white/10 [&_button]:!text-white [&_button]:!h-9">
-          <EditHorseButton horse={horseAsHorseRow(horse)} />
+        <div className="shrink-0">
+          <EditHorseButton horse={horseAsHorseRow(horse)} className="h-9 px-3.5 rounded-xl border border-white/30 bg-white/10 text-white text-[13px] font-semibold hover:bg-white/20" />
         </div>
       </div>
 
