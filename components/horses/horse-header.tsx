@@ -7,12 +7,8 @@ import type { HorseProfileSummary } from "@/services/horseProfile";
 import { EditHorseButton } from "./edit-horse-dialog";
 import { horseAsHorseRow } from "./HorseProfileHero";
 import { LessonUseToggle } from "./lesson-use-toggle";
+import { HorseTabNav } from "./horse-tabs";
 
-const TABS: Array<{ key: string; label: string }> = [
-  { key: "work", label: "Work" },
-  { key: "care", label: "Care" },
-  { key: "money", label: "Money" },
-];
 const SEX: Record<string, string> = { mare: "mare", gelding: "gelding", stallion: "stallion", colt: "colt", filly: "filly" };
 
 export function HorseHeader({
@@ -94,15 +90,7 @@ export function HorseHeader({
 
       <LessonUseToggle horseId={horse.id} initial={inLessons} boarder={boarder} />
 
-      <nav aria-label="Horse sections" className="flex bg-white/10 rounded-[10px] p-[3px] mt-3">
-        {TABS.map((t) => (
-          <Link key={t.key} href={t.key === "work" ? `/dashboard/horses/${horse.id}` : `/dashboard/horses/${horse.id}?tab=${t.key}`}
-            scroll={false} aria-current={tab === t.key ? "page" : undefined}
-            className={`flex-1 h-8 rounded-lg text-[13px] font-semibold inline-flex items-center justify-center ${tab === t.key ? "bg-white text-brand-700" : "text-brand-100 hover:text-white"}`}>
-            {t.label}
-          </Link>
-        ))}
-      </nav>
+      <HorseTabNav horseId={horse.id} initial={(tab === "care" || tab === "money" ? tab : "work")} />
     </header>
   );
 }

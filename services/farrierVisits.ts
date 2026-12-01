@@ -502,7 +502,8 @@ export async function getCareVisitsForHorse(
       `
       cost_cents, note, paid_at, client_charge_id,
       visit:farrier_visits!farrier_visit_horses_visit_id_fkey (
-        id, kind, starts_at, farrier_name, next_due_on
+        id, kind, starts_at, farrier_name, next_due_on, expense_cents,
+        farrier_visit_horses ( horse_id )
       )
       `,
     )
@@ -534,6 +535,8 @@ export async function getCareVisitsForHorse(
         id: r.visit.id,
         kind: normalizeCareKind(r.visit.kind),
         next_due_on: r.visit.next_due_on ?? null,
+        visit_total_cents: r.visit.expense_cents ?? null,
+        horse_count: Array.isArray(r.visit.farrier_visit_horses) ? r.visit.farrier_visit_horses.length : 1,
         starts_at: r.visit.starts_at,
         farrier_name: r.visit.farrier_name ?? null,
         cost_cents: r.cost_cents ?? null,

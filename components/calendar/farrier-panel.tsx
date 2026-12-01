@@ -7,7 +7,7 @@
 // farrier/vet said). Self-contained — no coupling to the lessons grid.
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import type {
   CalendarFarrierVisit,
   CareVisitKind,
@@ -82,6 +82,16 @@ export function FarrierPanel({
       window.removeEventListener("longrein:edit-care-visit", edit);
     };
   }, [editable, visits]);
+
+  // Deep link from a horse profile: /dashboard/calendar?...&care=<id>
+  const sp = useSearchParams();
+  const careParam = sp?.get("care") ?? null;
+  useEffect(() => {
+    if (!editable || !careParam) return;
+    const v = visits.find((x) => x.id === careParam);
+    if (v) setModal({ edit: v });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [careParam, editable]);
 
   const sorted = useMemo(
     () => [...visits].sort((a, b) => a.starts_at.localeCompare(b.starts_at)),

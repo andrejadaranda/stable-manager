@@ -66,7 +66,7 @@ export function CareTab({
         {items.length === 0 ? (
           <div className="px-4 pb-4 text-[13px] text-ink-500">Nothing yet. Book farrier / vet / dentist in the calendar, or add a record (vaccine, deworming, injury).</div>
         ) : items.map((it) => it.t === "visit" ? (
-          <div key={`v-${it.v.id}`} className="flex gap-3 px-4 py-2.5 border-t border-ink-50">
+          <a key={`v-${it.v.id}`} href={`/dashboard/calendar?view=day&date=${it.date}&care=${it.v.id}`} className="flex gap-3 px-4 py-2.5 border-t border-ink-50 hover:bg-ink-50/50">
             <span className="w-[92px] shrink-0 text-[12.5px] font-semibold text-brand-700">{fmt(it.date)}</span>
             <span className="flex-1 min-w-0">
               <span className="block text-[13.5px] font-semibold text-ink-900">
@@ -77,8 +77,21 @@ export function CareTab({
                 <span className="block text-[12px] text-ink-500">{[it.v.note, it.v.next_due_on ? `next ${fmt(it.v.next_due_on)}` : null].filter(Boolean).join(" · ")}</span>
               )}
             </span>
-            {it.v.cost_cents != null && it.v.cost_cents > 0 && <span className="text-[12.5px] font-semibold text-ink-600 shrink-0">€{(it.v.cost_cents / 100).toFixed(0)}</span>}
-          </div>
+            <span className="shrink-0 text-right">
+              {(() => {
+                const own = it.v.cost_cents != null && it.v.cost_cents > 0 ? it.v.cost_cents : null;
+                const share = !own && it.v.visit_total_cents ? Math.round(it.v.visit_total_cents / Math.max(1, it.v.horse_count ?? 1)) : null;
+                const cents = own ?? share;
+                return cents ? (
+                  <span className="block text-[12.5px] font-semibold text-ink-700">€{(cents / 100).toFixed(cents % 100 ? 2 : 0)}</span>
+                ) : null;
+              })()}
+              {!it.v.cost_cents && it.v.visit_total_cents && (it.v.horse_count ?? 1) > 1 ? (
+                <span className="block text-[10.5px] text-ink-400">share of €{(it.v.visit_total_cents / 100).toFixed(0)}</span>
+              ) : null}
+              <span className="block text-[11px] font-semibold text-brand-700">Edit ›</span>
+            </span>
+          </a>
         ) : (
           <div key={`r-${it.r.id}`} className="flex gap-3 px-4 py-2.5 border-t border-ink-50">
             <span className="w-[92px] shrink-0 text-[12.5px] font-semibold text-brand-700">{fmt(it.date)}</span>

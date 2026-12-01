@@ -61,6 +61,9 @@ export type HorseCareVisit = {
   note: string | null;
   paid_at: string | null;
   next_due_on?: string | null;
+  /** What the stable paid for the whole visit, and how many horses shared it. */
+  visit_total_cents?: number | null;
+  horse_count?: number;
 };
 
 export type CalendarFarrierVisit = {
