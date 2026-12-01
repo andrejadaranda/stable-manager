@@ -68,6 +68,7 @@ export async function addExpenseAction(
   }
 
   revalidatePath("/dashboard/expenses");
+  revalidatePath("/dashboard/finance");
   return { error: null, success: true };
 }
 

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireBusinessAccount } from "@/lib/auth/redirects";
+import { redirect } from "next/navigation";
 import { listPayments } from "@/services/payments";
 import { listClients } from "@/services/clients";
 import { listHorses } from "@/services/horses";
@@ -19,6 +20,8 @@ export default async function PaymentsPage({
   searchParams: { from?: string; to?: string; client?: string; method?: string };
 }) {
   await requireBusinessAccount("owner");
+  // 2026-12-01: payments live in Money → In & out.
+  if (!searchParams.from && !searchParams.to && !searchParams.client && !searchParams.method) redirect("/dashboard/finance?tab=activity");
 
   // Lesson dropdown shows ±60 days around today.
   const from = new Date();

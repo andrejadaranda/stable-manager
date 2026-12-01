@@ -97,6 +97,7 @@ export async function addPaymentAction(
   }
 
   revalidatePath("/dashboard/payments");
+  revalidatePath("/dashboard/finance");
   // Detail pages show the same client's balance; bust their cache too.
   revalidatePath("/dashboard/clients", "layout");
   return { error: null, success: true };
@@ -137,6 +138,7 @@ export async function updatePaymentAction(
   }
 
   revalidatePath("/dashboard/payments");
+  revalidatePath("/dashboard/finance");
   revalidatePath("/dashboard/clients", "layout");
   return { error: null, success: true };
 }
@@ -152,6 +154,7 @@ export async function deletePaymentAction(
     return { error: (err as Error)?.message ?? "Delete failed." };
   }
   revalidatePath("/dashboard/payments");
+  revalidatePath("/dashboard/finance");
   revalidatePath("/dashboard/clients", "layout");
   return { error: null };
 }

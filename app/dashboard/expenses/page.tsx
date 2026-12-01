@@ -1,4 +1,5 @@
 import { requirePageRole } from "@/lib/auth/redirects";
+import { redirect } from "next/navigation";
 import { listExpenses } from "@/services/expenses";
 import { listHorses } from "@/services/horses";
 import { ExpenseList } from "@/components/expenses/expense-list";
@@ -10,7 +11,9 @@ import { ExportPdfButton } from "@/components/payments/export-pdf-button";
 import { PageHeader } from "@/components/ui";
 
 export default async function ExpensesPage() {
-  await requirePageRole("owner");
+  const who = await requirePageRole("owner");
+  // 2026-12-01: for stables, expenses live in Money → In & out.
+  if (who.accountType !== "personal") redirect("/dashboard/finance?tab=activity");
 
   const [expenses, horses] = await Promise.all([
     listExpenses(),

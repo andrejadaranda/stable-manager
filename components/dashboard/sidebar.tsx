@@ -42,11 +42,7 @@ const NAV: Record<Role, Item[]> = {
     { href: "/dashboard/clients",         label: "Clients",         icon: <IconUsers /> },
     { href: "/dashboard/chat",            label: "Messages",        icon: <IconChat />, feature: "chat", badgeKey: "inbox" },
     // Money hub + the money tools, kept together at the bottom of the nav.
-    { href: "/dashboard/finance",         label: "Finance",         icon: <IconChart />, section: "Money" },
-    { href: "/dashboard/payments",        label: "Payments",        icon: <IconCash /> },
-    { href: "/dashboard/expenses",        label: "Expenses",        icon: <IconReceipt /> },
-    { href: "/dashboard/finance/invoices", label: "Invoices",       icon: <IconReceipt /> },
-    { href: "/dashboard/reports",         label: "Reports",         icon: <IconActivity /> },
+    { href: "/dashboard/finance",         label: "Money",           icon: <IconChart />, section: "Money" },
     { href: "/dashboard/team",            label: "Team",            icon: <IconShield />, section: "Manage" },
   ],
   employee: [
