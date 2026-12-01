@@ -1064,6 +1064,9 @@ export type CalendarLesson = {
   package_position?: number | null;
   /** The package's total lesson slots (e.g. 4). Null when not on a package. */
   package_total?: number | null;
+  /** What one lesson of its package is worth: package price ÷ lessons in
+   *  it. Display only — the money was taken when the package was paid. */
+  package_lesson_value?: number | null;
 };
 
 // All authenticated stable members can read the calendar.
@@ -1128,6 +1131,7 @@ export async function getCalendar(from: string, to: string): Promise<CalendarLes
       payment_status,
       package_position: null,
       package_total: null,
+      package_lesson_value: null,
     };
   });
 
@@ -1148,13 +1152,17 @@ export async function getCalendar(from: string, to: string): Promise<CalendarLes
         .order("starts_at", { ascending: true }),
       supabase
         .from("lesson_packages")
-        .select("id, total_lessons")
+        .select("id, total_lessons, price")
         .in("id", pkgIds),
     ]);
 
     const totalById = new Map<string, number>();
-    for (const p of (pkgsRes.data ?? []) as { id: string; total_lessons: number }[]) {
+    const valueById = new Map<string, number>();
+    for (const p of (pkgsRes.data ?? []) as { id: string; total_lessons: number; price: number | null }[]) {
       totalById.set(p.id, Number(p.total_lessons));
+      if (Number(p.total_lessons) > 0 && Number(p.price) > 0) {
+        valueById.set(p.id, Math.round((Number(p.price) / Number(p.total_lessons)) * 100) / 100);
+      }
     }
     const positionByLessonId = new Map<string, number>();
     const runningCount = new Map<string, number>();
@@ -1167,6 +1175,7 @@ export async function getCalendar(from: string, to: string): Promise<CalendarLes
       if (l.package_id) {
         l.package_position = positionByLessonId.get(l.id) ?? null;
         l.package_total = totalById.get(l.package_id) ?? null;
+        l.package_lesson_value = valueById.get(l.package_id) ?? null;
       }
     }
   }

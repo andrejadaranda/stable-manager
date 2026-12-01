@@ -33,6 +33,8 @@ const TONE: Record<Tone, { chipBg: string; chipFg: string; dot: string; avBg: st
   muted: { chipBg: "bg-ink-100",    chipFg: "text-ink-500",    dot: "bg-ink-300",    avBg: "bg-ink-100",    avFg: "text-ink-500" },
 };
 
+const eurLesson = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
+
 function classify(l: CalendarLesson): { tone: Tone; chip: string; pay: string; last: boolean } {
   if (l.status === "cancelled") return { tone: "muted", chip: "Cancelled", pay: "Cancelled", last: false };
   if (l.package_id) {
@@ -41,7 +43,7 @@ function classify(l: CalendarLesson): { tone: Tone; chip: string; pay: string; l
     return {
       tone: "pkg",
       chip: pos && tot ? `${pos}/${tot}${last ? " · last" : ""}` : "Package",
-      pay: pos && tot ? `Package · lesson ${pos} of ${tot}` : "Package",
+      pay: `${pos && tot ? `Package · lesson ${pos} of ${tot}` : "Package"}${l.package_lesson_value ? ` · worth €${eurLesson(l.package_lesson_value)}` : ""}`,
       last,
     };
   }

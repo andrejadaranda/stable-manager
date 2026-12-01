@@ -180,6 +180,11 @@ export function LessonEditSheet({
                   {onPkg0 && lesson.package_position && lesson.package_total
                     ? `Package · lesson ${lesson.package_position} of ${lesson.package_total}`
                     : `Package · ${activePackage?.lessons_remaining ?? ""} left`}
+                  {onPkg0 && lesson.package_lesson_value ? (
+                    <span className="block text-[12px] font-medium text-brand-600 mt-0.5">
+                      Worth €{Number.isInteger(lesson.package_lesson_value) ? lesson.package_lesson_value : lesson.package_lesson_value.toFixed(2)} (package price ÷ lessons)
+                    </span>
+                  ) : null}
                 </span>
                 <button type="button" onClick={() => setOnPkg(false)} className="text-[12.5px] font-semibold text-ink-500">Take off</button>
               </div>
