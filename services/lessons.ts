@@ -1214,6 +1214,8 @@ export type ClientLessonRow = {
   /** 1-based position within the package by date (e.g. 3 of 8). */
   package_position: number | null;
   package_total: number | null;
+  /** True when this client appears only as a group-lesson participant. */
+  isGroupShare: boolean;
 };
 
 export async function getClientLessons(
@@ -1322,6 +1324,7 @@ export async function getClientLessons(
       package_id: onPackage ? l.package_id : null,
       package_position: onPackage ? positionByLessonId.get(l.id) ?? null : null,
       package_total: onPackage ? totalByPkg.get(l.package_id as string) ?? null : null,
+      isGroupShare: !!part,
     };
   });
 }

@@ -5,7 +5,8 @@
 // enforce this; the actions just translate form data.
 
 import { revalidatePath } from "next/cache";
-import { createPackage, deletePackage, addPackagePayment } from "@/services/packages";
+import { createPackage, deletePackage, addPackagePayment, getActivePackageForClient } from "@/services/packages";
+import { updateLesson } from "@/services/lessons";
 import { getClientAvailableCredit } from "@/services/payments";
 
 export type PackageActionState = {
@@ -150,5 +151,34 @@ export async function deletePackageAction(
   }
 
   if (clientId) revalidatePath(`/dashboard/clients/${clientId}`);
+  return { error: null, success: true };
+}
+
+/** Attach an un-billed past/future lesson to the client's active package
+ *  (oldest non-expired with lessons left). Price drops to 0 — the package
+ *  payment already covers it. Used by "Move to package" in the lesson log. */
+export async function moveLessonToPackageAction(
+  _prev: PackageActionState,
+  formData: FormData,
+): Promise<PackageActionState> {
+  const lessonId = String(formData.get("lesson_id") ?? "");
+  const clientId = String(formData.get("client_id") ?? "");
+  if (!lessonId || !clientId) return { ...initial, error: "Missing lesson or client." };
+
+  const pkg = await getActivePackageForClient(clientId).catch(() => null);
+  if (!pkg) return { ...initial, error: "No active package with lessons left." };
+
+  try {
+    await updateLesson(lessonId, { packageId: pkg.id, price: 0 });
+  } catch (err: any) {
+    const code = err?.message ?? "";
+    if (code === "PACKAGE_WRONG_CLIENT") return { ...initial, error: "This package belongs to another client." };
+    if (code === "PACKAGE_EXPIRED")      return { ...initial, error: "The package has expired." };
+    if (code === "UNAUTHENTICATED")      return { ...initial, error: "Your session expired. Sign in again." };
+    return { ...initial, error: `Could not move: ${code || "unknown error"}.` };
+  }
+
+  revalidatePath(`/dashboard/clients/${clientId}`);
+  revalidatePath("/dashboard/calendar");
   return { error: null, success: true };
 }

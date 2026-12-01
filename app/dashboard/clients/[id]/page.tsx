@@ -6,6 +6,8 @@ import { ONBOARDING_ENABLED } from "@/lib/config/onboarding";
 import { getClientLessons, type ClientLessonRow } from "@/services/lessons";
 import { getClientBalance, listClientOwedItems, getClientStatement, getClientAvailableCredit } from "@/services/payments";
 import { listClientPackages } from "@/services/packages";
+import { listTrainers } from "@/services/profiles";
+import { MoveToPackageButton } from "@/components/clients/move-to-package-button";
 import { listChargesForClient, ensureBoardingForCurrentMonth } from "@/services/boarding";
 import { listClientAgreements } from "@/services/agreements";
 import { listClientCharges } from "@/services/clientCharges";
@@ -68,6 +70,19 @@ export default async function ClientDetailPage({
     listClientAgreements(params.id),
     listClientCharges(params.id),
   ]);
+
+  // Oldest non-expired package with lessons left — target of the per-lesson
+  // "Move to package" button in the lesson log (same FIFO rule as calendar).
+  const activePackage =
+    [...(packages ?? [])]
+      .filter((p) => !p.is_expired && p.lessons_remaining > 0)
+      .sort((a, b) => +new Date(a.purchased_at) - +new Date(b.purchased_at))[0] ?? null;
+  const moveTarget = activePackage
+    ? { clientId: params.id, remaining: activePackage.lessons_remaining, total: activePackage.total_lessons }
+    : null;
+  // Single-trainer stable → don't repeat "with <trainer>" on every lesson.
+  const trainerCount = await listTrainers().then((t) => (t ?? []).length).catch(() => 2);
+  const showTrainer = trainerCount > 1;
 
   // Owner-only: payment balance + owes breakdown + pending invite check.
   // The owes breakdown is only worth fetching when the client actually
@@ -418,12 +433,12 @@ export default async function ClientDetailPage({
 
           <section className="flex flex-col gap-2">
             <h2 className="text-sm font-medium">Upcoming lessons</h2>
-            <LessonList lessons={upcoming} empty="No upcoming lessons." />
+            <LessonList lessons={upcoming} empty="No upcoming lessons." moveTarget={moveTarget} showTrainer={showTrainer} />
           </section>
 
           <section className="flex flex-col gap-2">
             <h2 className="text-sm font-medium">Recent lessons</h2>
-            <LessonList lessons={recent} empty="No past lessons yet." />
+            <LessonList lessons={recent} empty="No past lessons yet." moveTarget={moveTarget} showTrainer={showTrainer} />
           </section>
         </>
       )}
@@ -449,9 +464,14 @@ function BalanceLine({ balance }: { balance: number | null }) {
 function LessonList({
   lessons,
   empty,
+  moveTarget,
+  showTrainer,
 }: {
   lessons: ClientLessonRow[];
   empty: string;
+  moveTarget: { clientId: string; remaining: number; total: number } | null;
+  /** False for single-trainer stables — "with <trainer>" is noise there. */
+  showTrainer: boolean;
 }) {
   if (lessons.length === 0) {
     return <p className="text-[14.5px] text-ink-400 italic">{empty}</p>;
@@ -471,11 +491,19 @@ function LessonList({
         // en-CA gives YYYY-MM-DD — the calendar's ?date= param opens that day.
         const dayKey = d.toLocaleDateString("en-CA", { timeZone: "Europe/Vilnius" });
         const tag = STATUS_TAG[l.status] ?? STATUS_TAG.scheduled;
+        // Un-billed own lesson (not a group share, nothing paid) + an active
+        // package with lessons left → offer one-tap "Move to package".
+        const canMove =
+          !!moveTarget && !l.isGroupShare && l.status !== "cancelled" &&
+          (l.payState === "none" || l.payState === "unpaid") && l.paid <= 0;
         return (
-          <Link
+          <div
             key={l.id}
+            className="bg-white border border-ink-100 rounded-2xl shadow-soft hover:border-brand-200 transition-all"
+          >
+          <Link
             href={`/dashboard/calendar?view=day&date=${dayKey}`}
-            className="bg-white border border-ink-100 rounded-2xl shadow-soft px-4 py-3.5 flex items-center gap-3.5 hover:border-brand-200 active:scale-[0.99] transition-all"
+            className="px-4 py-3.5 flex items-center gap-3.5 active:scale-[0.99] transition-transform"
             title="Open this day in the calendar"
           >
             <div className="w-[52px] text-center shrink-0">
@@ -486,9 +514,11 @@ function LessonList({
               <div className="text-[15px] font-bold text-ink-900 truncate">
                 {fmtTime(l.starts_at)} · {l.horse?.name ?? "—"}
               </div>
-              <div className="text-[13px] text-ink-500 mt-0.5 truncate">
-                with {l.trainer?.full_name ?? "—"}
-              </div>
+              {showTrainer && (
+                <div className="text-[13px] text-ink-500 mt-0.5 truncate">
+                  with {l.trainer?.full_name ?? "—"}
+                </div>
+              )}
               {l.status !== "cancelled" && (
                 <div className="text-[12px] mt-1 truncate">
                   {l.payState === "package" ? (
@@ -516,6 +546,17 @@ function LessonList({
               {tag.label}
             </span>
           </Link>
+          {canMove && moveTarget && (
+            <div className="px-4 pb-3.5 -mt-1 pl-[86px]">
+              <MoveToPackageButton
+                lessonId={l.id}
+                clientId={moveTarget.clientId}
+                remaining={moveTarget.remaining}
+                total={moveTarget.total}
+              />
+            </div>
+          )}
+          </div>
         );
       })}
     </div>
