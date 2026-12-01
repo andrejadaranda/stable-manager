@@ -12,7 +12,13 @@ const hhmm = (d: string) =>
   new Date(d).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: TZ });
 
 /** isVoucher = the package backs a gift voucher (not a bought package). */
-export type OverviewPackage = { id: string; clientId: string; clientName: string; total: number; left: number; isVoucher: boolean };
+export type OverviewPackage = {
+  id: string; clientId: string; clientName: string; total: number; left: number; isVoucher: boolean;
+  /** Days until the package expires (null = no expiry). */
+  expiresInDays: number | null;
+  /** Has a lesson booked in the next 7 days. */
+  bookedNext7: boolean;
+};
 export type OverviewOwer = { clientId: string; name: string; amount: number; months: number; oldest: string; oldestDays: number };
 export type OverviewHorse = { id: string; name: string; weeks: number[]; rides: number; idleDays: number | null; own: boolean };
 export type OverviewLesson = {
@@ -73,7 +79,7 @@ export async function getOverviewData(): Promise<OverviewData> {
         .gte("starts_at", addDays(now, -7).toISOString()).lt("starts_at", now.toISOString())
         .neq("status", "cancelled"),
       sb.from("lesson_package_summary")
-        .select("id, client_id, total_lessons, lessons_remaining, is_expired, purchased_at")
+        .select("id, client_id, total_lessons, lessons_remaining, is_expired, purchased_at, expires_at")
         .gt("lessons_remaining", 0)
         .order("purchased_at", { ascending: true }),
       isOwner
@@ -98,7 +104,7 @@ export async function getOverviewData(): Promise<OverviewData> {
     ]);
 
   // ---- client names (one read for every id we need) ----
-  const pkgRows = ((pkgRes.data ?? []) as Array<{ id: string; client_id: string; total_lessons: number; lessons_remaining: number; is_expired: boolean }>)
+  const pkgRows = ((pkgRes.data ?? []) as Array<{ id: string; client_id: string; total_lessons: number; lessons_remaining: number; is_expired: boolean; expires_at: string | null }>)
     .filter((p) => !p.is_expired);
   const boardRows = (boardRes.data ?? []) as Array<{ owner_client_id: string | null; amount: number; paid_amount: number; period_start: string }>;
   const payRows = (payRes.data ?? []) as Array<{ amount: number; paid_at: string; package_id: string | null; lesson_id: string | null; client_id: string | null }>;
@@ -121,8 +127,22 @@ export async function getOverviewData(): Promise<OverviewData> {
     const { data: v } = await sb.from("client_gift_vouchers").select("package_id").in("package_id", pkgRows.map((p) => p.id));
     for (const r of (v ?? []) as Array<{ package_id: string | null }>) if (r.package_id) voucherPkgIds.add(r.package_id);
   }
+  // Which package holders already have a lesson in the next 7 days.
+  const bookedIds = new Set<string>();
+  if (pkgRows.length > 0) {
+    const { data: nb } = await sb.from("lessons").select("client_id")
+      .in("client_id", pkgRows.map((p) => p.client_id))
+      .gte("starts_at", now.toISOString()).lt("starts_at", addDays(now, 7).toISOString())
+      .neq("status", "cancelled");
+    for (const r of (nb ?? []) as Array<{ client_id: string | null }>) if (r.client_id) bookedIds.add(r.client_id);
+  }
   const packages: OverviewPackage[] = pkgRows
-    .map((p) => ({ id: p.id, clientId: p.client_id, clientName: nm(p.client_id), total: Number(p.total_lessons), left: Number(p.lessons_remaining), isVoucher: voucherPkgIds.has(p.id) }))
+    .map((p) => ({
+      id: p.id, clientId: p.client_id, clientName: nm(p.client_id), total: Number(p.total_lessons), left: Number(p.lessons_remaining),
+      isVoucher: voucherPkgIds.has(p.id),
+      expiresInDays: p.expires_at ? Math.ceil((new Date(p.expires_at).getTime() - now.getTime()) / 864e5) : null,
+      bookedNext7: bookedIds.has(p.client_id),
+    }))
     .sort((a, b) => b.left - a.left);
   const packageLessonsLeft = packages.reduce((s, p) => s + p.left, 0);
 

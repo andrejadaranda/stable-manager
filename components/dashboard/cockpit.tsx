@@ -64,16 +64,17 @@ export function Cockpit({
   // ---------- Needs you (ordered by money first, then urgency) ----------
   const needs = useMemo<Need[]>(() => {
     const out: Need[] = [];
-    const quietWeek = data.next7Booked === 0 || (data.last7Lessons > 0 && data.next7Booked < data.last7Lessons / 2);
-    if (quietWeek && data.packageLessonsLeft > 0) {
-      const riders = data.packages.filter((p) => p.left > 0);
+    // Package riders who haven't booked a lesson for the coming week — a
+    // nudge for Andrėja to remind them (weekly-rhythm riders).
+    const notBooked = data.packages.filter((p) => p.left > 0 && !p.bookedNext7 && !(p.isVoucher && p.left === p.total));
+    if (notBooked.length > 0) {
       out.push({
-        key: "fill", badge: String(data.next7Booked), danger: true,
-        title: data.next7Booked === 0 ? "Next 7 days are empty" : `Only ${data.next7Booked} booked next 7 days`,
-        sub: `${riders.length} rider${riders.length === 1 ? "" : "s"} · ${data.packageLessonsLeft} prepaid lessons unused`,
-        value: `${data.packageLessonsLeft} lessons`,
-        rows: riders.slice(0, 5).map((p) => ({ a: `${p.clientName} · ${p.isVoucher ? "gift voucher" : `${p.total}-pass`}`, b: `${p.left} left`, href: `/dashboard/clients/${p.clientId}` })),
-        action: { label: "Open week", href: "/dashboard/calendar?view=week" },
+        key: "notbooked", badge: String(notBooked.length), danger: false,
+        title: `${notBooked.length} package rider${notBooked.length === 1 ? " hasn't" : "s haven't"} booked this week`,
+        sub: "Remind them to book their weekly lesson",
+        value: "Remind",
+        rows: notBooked.slice(0, 6).map((p) => ({ a: p.clientName, b: `${p.left} of ${p.total} left`, href: `/dashboard/clients/${p.clientId}` })),
+        action: { label: "Open messages", href: "/dashboard/chat" },
       });
     }
     if (isOwner && data.boarding.total > 0) {
@@ -95,31 +96,27 @@ export function Cockpit({
         action: { label: "Open finance", href: "/dashboard/finance" },
       });
     }
-    const ending = data.packages.filter((p) => p.left <= 2 && !p.isVoucher);
+    // Only "about to run out" when it truly is: ≤2 lessons left AND the
+    // package expires within 10 days (monthly passes are used ~1×/week).
+    const ending = data.packages.filter((p) => !p.isVoucher && p.left <= 2 && p.expiresInDays !== null && p.expiresInDays <= 10);
     if (ending.length > 0) {
       out.push({
         key: "renew", badge: String(ending.length), danger: false,
         title: ending.length === 1 ? "Package about to run out" : `${ending.length} packages about to run out`,
-        sub: ending.map((p) => `${p.total}-pass · ${p.left} left`).join(" · "),
+        sub: ending.map((p) => `${p.total}-pass · ${p.left} left · ${p.expiresInDays} day${p.expiresInDays === 1 ? "" : "s"}`).join(" · "),
         value: "Renew",
         rows: ending.map((p) => ({ a: p.clientName, b: `${p.left} of ${p.total} left`, href: `/dashboard/clients/${p.clientId}#packages` })),
         action: { label: "Open client", href: `/dashboard/clients/${ending[0].clientId}#packages` },
       });
     }
     for (const s of suggestions) {
-      if (s.kind === "package_expiring" || s.kind === "client_balance") continue; // covered above
+      // Covered above, or moved out of "Needs you" (owner feedback 2026-12-01):
+      // idle-horse and lapsed-client signals live in their own sections.
+      if (["package_expiring", "client_balance", "welfare_risk", "horse_resting", "client_lapsed"].includes(s.kind)) continue;
       out.push({
         key: s.id, badge: s.kind.startsWith("health") ? "+" : s.kind === "client_lapsed" ? "↺" : "!",
         danger: s.tone === "danger", title: s.title, sub: s.body, value: "", rows: [],
         action: { label: "Open", href: s.href },
-      });
-    }
-    if (data.noHorse.missing > 0) {
-      out.push({
-        key: "nohorse", badge: String(data.noHorse.missing), danger: false,
-        title: "Lessons without a horse",
-        sub: `${data.noHorse.missing} of ${data.noHorse.total} in the last 30 days — workload looks lower than it is`,
-        value: "", rows: [], action: { label: "Open calendar", href: "/dashboard/calendar?view=week" },
       });
     }
     return out;
@@ -139,6 +136,7 @@ export function Cockpit({
     data.next7Booked === 0 ? "A quiet week ahead" : data.next7Booked >= data.last7Lessons ? "A busy week ahead" : "A lighter week ahead";
 
   const first = needs[0];
+  const lapsed = suggestions.find((s) => s.kind === "client_lapsed") ?? null;
   const jumps: { id: string; label: string; n: number }[] = [
     { id: "needs", label: "Needs you", n: needs.length },
     { id: "week", label: "Week", n: 0 },
@@ -376,6 +374,17 @@ export function Cockpit({
               </div>
             )}
           </section>
+
+          {lapsed && (
+            <Link href={lapsed.href} className="bg-white rounded-2xl border border-ink-100 px-4 py-3 flex items-center gap-3 hover:border-brand-200">
+              <span className="w-9 h-9 shrink-0 rounded-xl bg-ink-100 text-ink-600 inline-flex items-center justify-center font-semibold">↺</span>
+              <span className="flex-1 min-w-0">
+                <span className="block text-[14px] font-semibold text-ink-900">{lapsed.title}</span>
+                <span className="block text-[12px] text-ink-500 truncate">{lapsed.body}</span>
+              </span>
+              <span className="text-ink-400">›</span>
+            </Link>
+          )}
 
           {/* RECENT */}
           {data.recent.length > 0 && (
