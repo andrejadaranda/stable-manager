@@ -93,6 +93,13 @@ export function MonthMobile({
   const selLabel = new Date(`${sel}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
   const [touch, setTouch] = useState<{ x: number; y: number } | null>(null);
+  // Day / Week / Open day are server pages — warm them for the picked day.
+  useEffect(() => {
+    try {
+      router.prefetch(`${basePath}?view=day&date=${sel}`);
+      router.prefetch(`${basePath}?view=day&date=${sel}&mtab=week`);
+    } catch { /* best-effort */ }
+  }, [router, basePath, sel]);
   const prevHref = `${basePath}?view=month&date=${prevDate}`;
   const nextHref = `${basePath}?view=month&date=${nextDate}`;
   useEffect(() => {

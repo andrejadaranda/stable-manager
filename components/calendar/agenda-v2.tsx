@@ -133,6 +133,7 @@ export function AgendaV2({
     try {
       router.prefetch(weekUrl(-1));
       router.prefetch(weekUrl(1));
+      router.prefetch(monthHref);
       if (dayKey === weekKeys[0]) router.prefetch(dayUrl(-1));
       if (dayKey === weekKeys[weekKeys.length - 1]) router.prefetch(dayUrl(1));
     } catch { /* prefetch is best-effort */ }
