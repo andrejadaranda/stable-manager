@@ -128,15 +128,6 @@ export default async function StableSettingsPage() {
 
       <ExportPanel />
 
-      <Card padded={false}>
-        <CardHeader
-          title="Danger zone"
-          subtitle="Irreversible actions. Reach out before deleting data."
-        />
-        <div className="p-6 text-sm text-ink-500">
-          Stable deletion will appear here once the cancellation flow ships.
-        </div>
-      </Card>
     </div>
   );
 }
