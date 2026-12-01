@@ -45,9 +45,13 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 export default async function ClientDetailPage({
   params,
+  searchParams,
 }: {
   params: { id: string };
+  searchParams?: { lessons?: string };
 }) {
+  // ?lessons=N — how many past lessons to show ("Show more" adds 20).
+  const recentLimit = Math.min(Math.max(Number.parseInt(searchParams?.lessons ?? "", 10) || 10, 10), 500);
   // Owner + employee may view the page. Balance is gated below.
   const session = await requirePageRole("owner", "employee");
 
@@ -64,7 +68,7 @@ export default async function ClientDetailPage({
 
   const [upcoming, recent, packages, boardingCharges, agreements, miscCharges] = await Promise.all([
     getClientLessons(params.id, { direction: "upcoming", limit: 10 }),
-    getClientLessons(params.id, { direction: "recent",   limit: 10 }),
+    getClientLessons(params.id, { direction: "recent",   limit: recentLimit }),
     listClientPackages(params.id),
     listChargesForClient(params.id),
     listClientAgreements(params.id),
@@ -436,9 +440,18 @@ export default async function ClientDetailPage({
             <LessonList lessons={upcoming} empty="No upcoming lessons." moveTarget={moveTarget} showTrainer={showTrainer} />
           </section>
 
-          <section className="flex flex-col gap-2">
+          <section id="recent-lessons" className="flex flex-col gap-2 scroll-mt-24">
             <h2 className="text-sm font-medium">Recent lessons</h2>
             <LessonList lessons={recent} empty="No past lessons yet." moveTarget={moveTarget} showTrainer={showTrainer} />
+            {recent.length >= recentLimit && (
+              <Link
+                href={`/dashboard/clients/${params.id}?lessons=${recentLimit + 20}`}
+                scroll={false}
+                className="self-center mt-1 text-[13px] font-semibold text-brand-700 bg-white border border-ink-100 rounded-full px-4 py-2 shadow-soft hover:border-brand-200"
+              >
+                Show more
+              </Link>
+            )}
           </section>
         </>
       )}

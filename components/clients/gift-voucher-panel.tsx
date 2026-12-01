@@ -29,16 +29,16 @@ const fmt = (ymd: string | null) =>
 function validityText(v: GiftVoucher): string {
   if (v.monthly_abonement) {
     return v.started
-      ? `galioja iki ${fmt(v.effective_expiry ? v.effective_expiry.slice(0, 10) : null)}`
-      : `pradėti iki ${fmt(v.valid_until)}`;
+      ? `valid until ${fmt(v.effective_expiry ? v.effective_expiry.slice(0, 10) : null)}`
+      : `start by ${fmt(v.valid_until)}`;
   }
-  return `galioja iki ${fmt(v.valid_until)}`;
+  return `valid until ${fmt(v.valid_until)}`;
 }
 
 function status(v: GiftVoucher): { label: string; cls: string } {
-  if (v.is_expired) return { label: "Nebegalioja", cls: "bg-ink-100 text-ink-600" };
-  if (v.lessons_remaining === 0 || v.redeemed) return { label: "Panaudotas", cls: "bg-ink-100 text-ink-500" };
-  return { label: "Galioja", cls: "bg-emerald-50 text-emerald-700" };
+  if (v.is_expired) return { label: "Expired", cls: "bg-ink-100 text-ink-600" };
+  if (v.lessons_remaining === 0 || v.redeemed) return { label: "Used", cls: "bg-ink-100 text-ink-500" };
+  return { label: "Valid", cls: "bg-emerald-50 text-emerald-700" };
 }
 
 export function GiftVoucherPanel({ clientId, vouchers }: { clientId: string; vouchers: GiftVoucher[] }) {
@@ -57,7 +57,7 @@ export function GiftVoucherPanel({ clientId, vouchers }: { clientId: string; vou
       <div className="px-1">
         <button type="button" onClick={() => setAddOpen(true)}
           className="text-[13px] font-medium text-brand-700 hover:text-brand-800">
-          + Pridėti dovanų kuponą
+          + Add gift voucher
         </button>
       </div>
     );
@@ -67,15 +67,15 @@ export function GiftVoucherPanel({ clientId, vouchers }: { clientId: string; vou
     <div className="bg-white rounded-2xl border border-ink-100 shadow-soft overflow-hidden">
       <div className="px-5 py-4 border-b border-ink-100 flex items-start justify-between gap-3 flex-wrap">
         <div>
-          <h3 className="text-base font-semibold text-navy-900">Dovanų kuponai</h3>
+          <h3 className="text-base font-semibold text-navy-900">Gift vouchers</h3>
           <p className="text-[12.5px] text-ink-500 mt-0.5">
-            Kuponai su pamokomis skaičiuoja likutį automatiškai — nuskaitoma pamokoje per „Use package".
+            Lesson vouchers track the remaining count automatically — redeem on a lesson via “Use package”.
           </p>
         </div>
         {!addOpen && (
           <button type="button" onClick={() => setAddOpen(true)}
             className="text-[13px] font-medium text-brand-700 hover:text-brand-800">
-            + Pridėti kuponą
+            + Add voucher
           </button>
         )}
       </div>
@@ -84,26 +84,26 @@ export function GiftVoucherPanel({ clientId, vouchers }: { clientId: string; vou
         <form action={addAction} className="px-5 py-4 border-b border-ink-100 flex flex-col gap-3">
           <input type="hidden" name="client_id" value={clientId} />
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <Field label="Kupono nr."><input name="code" required placeholder="TJK-261006-01" className={inp} /></Field>
-            <Field label="Data"><input type="date" name="issued_on" required defaultValue={today} className={inp} /></Field>
-            <Field label="Suma · €"><input name="amount" inputMode="decimal" required placeholder="120" className={inp} /></Field>
-            <Field label="Paslauga"><input name="service_label" placeholder="Mėnesinis abonementas (4 pamokos)" className={inp} /></Field>
-            <Field label="Pamokų (0 = be paketo)"><input name="lessons" inputMode="numeric" defaultValue="4" className={inp} /></Field>
-            <Field label="Mokėjimo būdas"><input name="payment_method" placeholder="Bankinis pavedimas" className={inp} /></Field>
-            <Field label="Galioja iki"><input type="date" name="valid_until" className={inp} /></Field>
-            <Field label="Apmokėta"><input type="date" name="paid_on" className={inp} /></Field>
-            <Field label="Užsakymo nr."><input name="order_no" className={inp} /></Field>
+            <Field label="Voucher no."><input name="code" required placeholder="TJK-261006-01" className={inp} /></Field>
+            <Field label="Date"><input type="date" name="issued_on" required defaultValue={today} className={inp} /></Field>
+            <Field label="Amount · €"><input name="amount" inputMode="decimal" required placeholder="120" className={inp} /></Field>
+            <Field label="Service"><input name="service_label" placeholder="Monthly pass (4 lessons)" className={inp} /></Field>
+            <Field label="Lessons (0 = no package)"><input name="lessons" inputMode="numeric" defaultValue="4" className={inp} /></Field>
+            <Field label="Payment method"><input name="payment_method" placeholder="Bank transfer" className={inp} /></Field>
+            <Field label="Valid until"><input type="date" name="valid_until" className={inp} /></Field>
+            <Field label="Paid on"><input type="date" name="paid_on" className={inp} /></Field>
+            <Field label="Order no."><input name="order_no" className={inp} /></Field>
           </div>
           {addState.error && <Err>{addState.error}</Err>}
           <div className="flex items-center gap-2">
-            <SubmitBtn label="Pridėti kuponą" pendingLabel="Pridedama…" />
-            <button type="button" onClick={() => setAddOpen(false)} className={ghost}>Atšaukti</button>
+            <SubmitBtn label="Add voucher" pendingLabel="Adding…" />
+            <button type="button" onClick={() => setAddOpen(false)} className={ghost}>Cancel</button>
           </div>
         </form>
       )}
 
       {empty ? (
-        <p className="px-5 py-5 text-[13px] text-ink-500">Kuponų dar nėra.</p>
+        <p className="px-5 py-5 text-[13px] text-ink-500">No vouchers yet.</p>
       ) : (
         <ul className="divide-y divide-ink-100">
           {vouchers.map((v) => <VoucherRow key={v.id} voucher={v} clientId={clientId} />)}
@@ -131,12 +131,12 @@ function VoucherRow({ voucher: v, clientId }: { voucher: GiftVoucher; clientId: 
           <p className="text-[12px] text-ink-500 mt-0.5">
             {eur(v.amount)} · {validityText(v)}
             {v.lessons_total != null && (
-              <span className="text-ink-600"> · liko {v.lessons_remaining}/{v.lessons_total} pamok.</span>
+              <span className="text-ink-600"> · {v.lessons_remaining} of {v.lessons_total} lessons left</span>
             )}
           </p>
         </div>
         <span className={`shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${st.cls}`}>{st.label}</span>
-        <button type="button" onClick={() => setEditing(true)} className="text-ink-400 hover:text-brand-700 text-[12px] px-1.5">Keisti</button>
+        <button type="button" onClick={() => setEditing(true)} className="text-ink-400 hover:text-brand-700 text-[12px] px-1.5">Edit</button>
         <DeleteForm voucherId={v.id} clientId={clientId} />
       </li>
     );
@@ -148,23 +148,23 @@ function VoucherRow({ voucher: v, clientId }: { voucher: GiftVoucher; clientId: 
         <input type="hidden" name="voucher_id" value={v.id} />
         <input type="hidden" name="client_id" value={clientId} />
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <Field label="Kupono nr."><input name="code" required defaultValue={v.code} className={inp} /></Field>
-          <Field label="Data"><input type="date" name="issued_on" required defaultValue={v.issued_on} className={inp} /></Field>
-          <Field label="Suma · €"><input name="amount" inputMode="decimal" required defaultValue={v.amount.toFixed(2)} className={inp} /></Field>
-          <Field label="Paslauga"><input name="service_label" defaultValue={v.service_label ?? ""} className={inp} /></Field>
-          <Field label="Mokėjimo būdas"><input name="payment_method" defaultValue={v.payment_method ?? ""} className={inp} /></Field>
-          <Field label="Galioja iki"><input type="date" name="valid_until" defaultValue={v.valid_until ?? ""} className={inp} /></Field>
-          <Field label="Apmokėta"><input type="date" name="paid_on" defaultValue={v.paid_on ?? ""} className={inp} /></Field>
-          <Field label="Užsakymo nr."><input name="order_no" defaultValue={v.order_no ?? ""} className={inp} /></Field>
+          <Field label="Voucher no."><input name="code" required defaultValue={v.code} className={inp} /></Field>
+          <Field label="Date"><input type="date" name="issued_on" required defaultValue={v.issued_on} className={inp} /></Field>
+          <Field label="Amount · €"><input name="amount" inputMode="decimal" required defaultValue={v.amount.toFixed(2)} className={inp} /></Field>
+          <Field label="Service"><input name="service_label" defaultValue={v.service_label ?? ""} className={inp} /></Field>
+          <Field label="Payment method"><input name="payment_method" defaultValue={v.payment_method ?? ""} className={inp} /></Field>
+          <Field label="Valid until"><input type="date" name="valid_until" defaultValue={v.valid_until ?? ""} className={inp} /></Field>
+          <Field label="Paid on"><input type="date" name="paid_on" defaultValue={v.paid_on ?? ""} className={inp} /></Field>
+          <Field label="Order no."><input name="order_no" defaultValue={v.order_no ?? ""} className={inp} /></Field>
           <label className="flex items-end gap-2 text-[12px] text-ink-700 pb-2">
             <input type="checkbox" name="redeemed" value="true" defaultChecked={v.redeemed} className="w-4 h-4 rounded border-ink-300 text-brand-600" />
-            Pažymėti panaudotą
+            Mark as used
           </label>
         </div>
         {state.error && <Err>{state.error}</Err>}
         <div className="flex items-center gap-2">
-          <SubmitBtn label="Išsaugoti" pendingLabel="Saugoma…" />
-          <button type="button" onClick={() => setEditing(false)} className={ghost}>Atšaukti</button>
+          <SubmitBtn label="Save" pendingLabel="Saving…" />
+          <button type="button" onClick={() => setEditing(false)} className={ghost}>Cancel</button>
         </div>
       </form>
     </li>
@@ -184,7 +184,7 @@ function DeleteForm({ voucherId, clientId }: { voucherId: string; clientId: stri
 
 function DeleteBtn() {
   const { pending } = useFormStatus();
-  return <button type="submit" disabled={pending} title="Pašalinti" className="text-ink-400 hover:text-rose-600 text-sm px-1.5 disabled:opacity-50">✕</button>;
+  return <button type="submit" disabled={pending} title="Remove" className="text-ink-400 hover:text-rose-600 text-sm px-1.5 disabled:opacity-50">✕</button>;
 }
 
 function SubmitBtn({ label, pendingLabel }: { label: string; pendingLabel: string }) {

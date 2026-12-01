@@ -23,11 +23,11 @@ export async function createVoucherAction(
   const lessons  = lessonsRaw === "" ? null : Math.round(Number(lessonsRaw));
 
   if (!clientId) return { ...initial, error: "Missing client id." };
-  if (!code) return { ...initial, error: "Įrašyk kupono numerį." };
-  if (!Number.isFinite(amount) || amount < 0) return { ...initial, error: "Suma turi būti ≥ 0." };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(issuedOn)) return { ...initial, error: "Pasirink datą." };
+  if (!code) return { ...initial, error: "Enter the voucher number." };
+  if (!Number.isFinite(amount) || amount < 0) return { ...initial, error: "Amount must be 0 or more." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(issuedOn)) return { ...initial, error: "Pick a date." };
   if (lessons !== null && (!Number.isFinite(lessons) || lessons < 0)) {
-    return { ...initial, error: "Pamokų skaičius turi būti teigiamas." };
+    return { ...initial, error: "Number of lessons must be positive." };
   }
 
   try {
@@ -62,9 +62,9 @@ export async function updateVoucherAction(
   const amount   = num(formData.get("amount"));
 
   if (!id) return { ...initial, error: "Missing id." };
-  if (!code) return { ...initial, error: "Įrašyk kupono numerį." };
-  if (!Number.isFinite(amount) || amount < 0) return { ...initial, error: "Suma turi būti ≥ 0." };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(issuedOn)) return { ...initial, error: "Pasirink datą." };
+  if (!code) return { ...initial, error: "Enter the voucher number." };
+  if (!Number.isFinite(amount) || amount < 0) return { ...initial, error: "Amount must be 0 or more." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(issuedOn)) return { ...initial, error: "Pick a date." };
 
   try {
     await updateGiftVoucher({
