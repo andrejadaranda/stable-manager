@@ -288,7 +288,7 @@ export function Cockpit({
               <Link href="/dashboard/finance" className="block mt-3">
                 <div className="flex items-baseline gap-2">
                   <span className="font-mono font-semibold text-[26px] text-ink-900">{eur(m.received)}</span>
-                  <span className="text-[12.5px] text-ink-500">received · {m.lessonCount} lessons</span>
+                  <span className="text-[12.5px] text-ink-500">received · {m.lessonCount} lesson{m.lessonCount === 1 ? "" : "s"}</span>
                 </div>
                 {delta !== null && (
                   <div className={`text-[12px] font-semibold mt-0.5 ${delta >= 0 ? "text-brand-700" : "text-saddle-700"}`}>
