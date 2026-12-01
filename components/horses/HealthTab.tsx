@@ -11,6 +11,7 @@ import type { HorseCareVisit } from "@/services/farrierVisits.pure";
 import { AddHealthRecordButton } from "./AddHealthRecordForm";
 import { ResolveInjuryButton, DeleteHealthRecordButton } from "./HealthRecordActions";
 import { HorseCareSection } from "./HorseCareSection";
+import { CarePlan } from "./care-plan";
 
 const KIND_LABEL = {
   vaccination: "Vaccinations",
@@ -70,13 +71,13 @@ export function HealthTab({
       {/* Vaccinations stays from the manual health log. Farrier & vet are
           driven by the scheduled-visit system below (cost + paid + notes),
           so we no longer show the empty "No record yet" farrier/vet cards. */}
-      <StatusCard label="Vaccinations" data={summary.vaccination} />
+      <CarePlan records={records} visits={careVisits} />
 
       <HorseCareSection visits={careVisits} horseId={horseId} editable={careEditable} stableOwned={stableOwned} />
 
       <section className="card-elevated overflow-hidden">
         <header className="flex items-center justify-between px-5 py-3 border-b border-ink-100">
-          <h2 className="text-sm font-semibold text-ink-900">Timeline</h2>
+          <h2 className="text-sm font-semibold text-ink-900">Health records</h2>
           <AddHealthRecordButton horseId={horseId} />
         </header>
 
@@ -98,7 +99,8 @@ export function HealthTab({
   );
 }
 
-function StatusCard({
+// Kept for the legacy summary layout.
+export function StatusCard({
   label,
   data,
 }: {

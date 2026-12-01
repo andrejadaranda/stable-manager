@@ -43,12 +43,10 @@ function nextLabel(iso: string | null | undefined): string | null {
   });
 }
 
-export function OverviewTab({ horse, careVisits = [] }: { horse: HorseProfileSummary; careVisits?: HorseCareVisit[] }) {
+export function OverviewTab({ horse }: { horse: HorseProfileSummary; careVisits?: HorseCareVisit[] }) {
   return (
     <div className="flex flex-col gap-4">
       <IdentityCard horse={horse} />
-      <CareGlance careVisits={careVisits} horseId={horse.id} />
-      <ActivityGlance horse={horse} />
       {horse.notes && horse.notes.trim() !== "" && (
         <section className="bg-white rounded-2xl border border-ink-100 shadow-soft p-5">
           <h3 className="text-[10px] uppercase tracking-[0.14em] font-semibold text-neutral-500 mb-2">
@@ -67,7 +65,7 @@ export function OverviewTab({ horse, careVisits = [] }: { horse: HorseProfileSum
 function daysSince(iso: string): number {
   return Math.floor((Date.now() - new Date(iso).getTime()) / (24 * 3600 * 1000));
 }
-function CareGlance({ careVisits, horseId }: { careVisits: HorseCareVisit[]; horseId: string }) {
+export function CareGlance({ careVisits, horseId }: { careVisits: HorseCareVisit[]; horseId: string }) {
   const lastFarrier = careVisits.find((v) => v.kind === "farrier") ?? null;
   const lastVet     = careVisits.find((v) => v.kind === "vet") ?? null;
   if (!lastFarrier && !lastVet) return null;
@@ -206,7 +204,7 @@ function IdentityCard({ horse }: { horse: HorseProfileSummary }) {
 }
 
 // ---------- Activity glance (one line, links to Sessions) -----------
-function ActivityGlance({ horse }: { horse: HorseProfileSummary }) {
+export function ActivityGlance({ horse }: { horse: HorseProfileSummary }) {
   const week = horse.week;
   const cap = Math.max(1, horse.weekly_lesson_limit);
   const used = week.lesson_count;

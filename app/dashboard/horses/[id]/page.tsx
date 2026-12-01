@@ -10,7 +10,6 @@
 // Visibility: staff only in Phase 1 (matches existing horses RLS).
 // Owner-client and rider-client lenses come in Phase 2.
 
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePageRole } from "@/lib/auth/redirects";
 import {
@@ -21,15 +20,14 @@ import { listSessions } from "@/services/sessions";
 import { listClients } from "@/services/clients";
 import { getHorse } from "@/services/horses";
 import { getHealthSummary, listHealthRecords } from "@/services/horseHealth";
-import { HorseProfileHero } from "@/components/horses/HorseProfileHero";
-import { HorseProfileTabs } from "@/components/horses/HorseProfileTabs";
+import { HorseHeader } from "@/components/horses/horse-header";
+import { NextLessons, TrainingLog } from "@/components/horses/training-log";
+import { LogSessionPanel } from "@/components/sessions/log-session-panel";
 import { OverviewTab } from "@/components/horses/OverviewTab";
-import { SessionsTab } from "@/components/horses/SessionsTab";
 import { HealthTab } from "@/components/horses/HealthTab";
 import { GuestContributorsPanel } from "@/components/horses/GuestContributorsPanel";
 import { listGuestContributorTokens } from "@/services/guestContributors";
 import { BoardingTab } from "@/components/horses/BoardingTab";
-import { ScheduleRail } from "@/components/horses/ScheduleRail";
 import { getCareVisitsForHorse } from "@/services/farrierVisits";
 import { getHorseOutstanding } from "@/services/horseBalance";
 import { HorseOutstandingCard } from "@/components/horses/HorseOutstandingCard";
@@ -91,7 +89,7 @@ export default async function HorseDetailPage({
   if (tab === "info") {
     // Identity-first: the heavy activity charts live on the Sessions tab
     // ("Training load"), so Overview needs no extra queries here.
-    tabContent = <OverviewTab horse={horse} careVisits={careVisits} />;
+    tabContent = <OverviewTab horse={horse} />;
   } else if (tab === "work") {
     const [sessions, clients, rawHorse] = await Promise.all([
       listSessions({ horseId: params.id, limit: 100 }),
@@ -121,10 +119,10 @@ export default async function HorseDetailPage({
           weeklyLimit={hx.weekly_lesson_limit ?? null}
           lessonsThisWeek={lessonsWeek}
         />
-        <SessionsTab
+        <NextLessons lessons={upcomingLessons} />
+        <TrainingLog
           sessions={sessions}
-          horseId={params.id}
-          clients={clients.map((c) => ({ id: c.id, full_name: c.full_name }))}
+          action={<LogSessionPanel horses={[{ id: horse.id, name: horse.name }]} clients={clients.map((c) => ({ id: c.id, full_name: c.full_name }))} />}
         />
       </div>
     );
@@ -138,6 +136,8 @@ export default async function HorseDetailPage({
       listBoardingRates({ activeOnly: true }).catch(() => []),
     ]);
     tabContent = (
+      <div className="flex flex-col gap-4">
+      {outstanding.total_cents > 0 && <HorseOutstandingCard outstanding={outstanding} />}
       <BoardingTab
         horseId={params.id}
         horseName={horse.name}
@@ -154,6 +154,7 @@ export default async function HorseDetailPage({
         accountType={session.accountType === "personal" ? "personal" : "business"}
         selfDisplayName={ownProfile?.full_name ?? undefined}
       />
+      </div>
     );
   } else if (tab === "care") {
     const canManageGuests = session.role === "owner" || session.role === "employee";
@@ -167,35 +168,25 @@ export default async function HorseDetailPage({
       <div className="flex flex-col gap-4">
         <HealthTab horseId={params.id} summary={summary} records={records} careVisits={careVisits} careEditable={canManageCare} stableOwned={!horse.owner_client_id} />
         {canManageGuests && (
-          <GuestContributorsPanel
-            horseId={params.id}
-            initialTokens={guestTokens}
-            appOrigin={appOrigin}
-          />
+          <details className="bg-white rounded-2xl border border-ink-100 px-4 py-3">
+            <summary className="cursor-pointer text-[13px] font-semibold text-ink-700">Share a link with the farrier or vet</summary>
+            <div className="mt-3">
+              <GuestContributorsPanel
+                horseId={params.id}
+                initialTokens={guestTokens}
+                appOrigin={appOrigin}
+              />
+            </div>
+          </details>
         )}
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <Link
-        href="/dashboard/horses"
-        className="text-sm text-ink-500 hover:text-ink-900 w-fit inline-flex items-center gap-1"
-      >
-        <span aria-hidden>←</span> Horses
-      </Link>
-
-      <HorseProfileHero horse={horse} />
-
-      {outstanding.total_cents > 0 && <HorseOutstandingCard outstanding={outstanding} />}
-
-      <HorseProfileTabs activeTab={tab} horseId={params.id} />
-
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px] gap-5">
-        <div className="min-w-0">{tabContent}</div>
-        <ScheduleRail horseId={params.id} lessons={upcomingLessons} />
-      </div>
+    <div className="flex flex-col gap-4 max-w-3xl w-full mx-auto pb-24">
+      <HorseHeader horse={horse} tab={tab} outstandingCents={outstanding.total_cents} />
+      <div className="min-w-0">{tabContent}</div>
     </div>
   );
 }
