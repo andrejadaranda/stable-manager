@@ -44,7 +44,10 @@ export function HealthTab({
   records,
   careVisits = [],
   careEditable = false,
+  stableOwned = false,
 }: {
+  /** Stable's own horse — farrier/vet costs are the stable's expense. */
+  stableOwned?: boolean;
   horseId: string;
   summary: HealthSummary;
   records: HealthRecord[];
@@ -69,7 +72,7 @@ export function HealthTab({
           so we no longer show the empty "No record yet" farrier/vet cards. */}
       <StatusCard label="Vaccinations" data={summary.vaccination} />
 
-      <HorseCareSection visits={careVisits} horseId={horseId} editable={careEditable} />
+      <HorseCareSection visits={careVisits} horseId={horseId} editable={careEditable} stableOwned={stableOwned} />
 
       <section className="card-elevated overflow-hidden">
         <header className="flex items-center justify-between px-5 py-3 border-b border-ink-100">

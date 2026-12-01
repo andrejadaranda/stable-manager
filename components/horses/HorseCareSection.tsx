@@ -23,10 +23,15 @@ export function HorseCareSection({
   visits,
   horseId,
   editable = false,
+  stableOwned = false,
 }: {
   visits: HorseCareVisit[];
   horseId: string;
   editable?: boolean;
+  /** The stable's own horse: the owner paid the farrier/vet herself and
+   *  nobody reimburses it, so there is never anything "outstanding" —
+   *  costs show as the stable's expense, without paid/unpaid toggles. */
+  stableOwned?: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -46,9 +51,14 @@ export function HorseCareSection({
     });
   }
 
-  const outstanding = visits
+  const outstanding = stableOwned ? 0 : visits
     .filter((v) => v.cost_cents != null && !v.paid_at)
     .reduce((sum, v) => sum + (v.cost_cents ?? 0), 0);
+  const yearStart = `${new Date().getFullYear()}-01-01`;
+  const spentThisYear = stableOwned
+    ? visits.filter((v) => v.cost_cents != null && v.starts_at >= yearStart)
+        .reduce((sum, v) => sum + (v.cost_cents ?? 0), 0)
+    : 0;
 
   return (
     <section className="bg-white rounded-2xl shadow-soft p-5 md:p-6">
@@ -60,6 +70,11 @@ export function HorseCareSection({
           </span>
           <h2 className="font-display text-xl text-navy-900 truncate">Farrier &amp; vet</h2>
         </div>
+        {stableOwned && spentThisYear > 0 && (
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[12px] font-semibold bg-ink-100 text-ink-700 tabular-nums">
+            {eur(spentThisYear)} spent this year
+          </span>
+        )}
         {outstanding > 0 && (
           <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[12px] font-semibold bg-amber-100 text-amber-800 tabular-nums">
             {eur(outstanding)} outstanding
@@ -89,7 +104,10 @@ export function HorseCareSection({
                 </button>
                 <span className="flex items-center gap-2">
                   {v.cost_cents != null && <span className="text-sm tabular-nums text-ink-700">{eur(v.cost_cents)}</span>}
-                  {v.cost_cents != null && (
+                  {v.cost_cents != null && stableOwned && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-ink-100 text-ink-600">Stable cost</span>
+                  )}
+                  {v.cost_cents != null && !stableOwned && (
                     v.paid_at ? (
                       editable ? (
                         <button type="button" disabled={pending} onClick={() => togglePaid(v.id, false)}
@@ -134,7 +152,9 @@ export function HorseCareSection({
                 <span className="text-sm text-ink-600">Cost</span>
                 <span className="flex items-center gap-2">
                   <span className="text-sm font-semibold tabular-nums text-navy-900">{eur(detail.cost_cents)}</span>
-                  {detail.paid_at ? (
+                  {stableOwned ? (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-ink-100 text-ink-600">Stable cost</span>
+                  ) : detail.paid_at ? (
                     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">Paid ✓</span>
                   ) : (
                     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">Unpaid</span>
@@ -148,7 +168,7 @@ export function HorseCareSection({
               <p className="text-sm text-navy-900 whitespace-pre-wrap">{detail.note || "No notes recorded for this visit."}</p>
             </div>
 
-            {editable && detail.cost_cents != null && (
+            {editable && !stableOwned && detail.cost_cents != null && (
               <button type="button" disabled={pending}
                 onClick={() => { togglePaid(detail.id, !detail.paid_at); setDetail(null); }}
                 className={`h-10 rounded-xl text-sm font-medium disabled:opacity-50 ${detail.paid_at ? "bg-ink-100 text-ink-700" : "text-white"}`}

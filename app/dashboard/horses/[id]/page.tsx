@@ -136,7 +136,7 @@ export default async function HorseDetailPage({
     const appOrigin = process.env.NEXT_PUBLIC_SITE_URL ?? "https://app.longrein.eu";
     tabContent = (
       <div className="flex flex-col gap-4">
-        <HealthTab horseId={params.id} summary={summary} records={records} careVisits={careVisits} careEditable={canManageCare} />
+        <HealthTab horseId={params.id} summary={summary} records={records} careVisits={careVisits} careEditable={canManageCare} stableOwned={!horse.owner_client_id} />
         {canManageGuests && (
           <GuestContributorsPanel
             horseId={params.id}
