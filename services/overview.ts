@@ -33,6 +33,8 @@ export type OverviewData = {
   week: OverviewDay[];
   thisMonth: OverviewMonth;
   prevMonth: OverviewMonth;
+  /** Previous month received up to the same day-of-month (fair pace compare). */
+  prevToDate: number;
   recent: OverviewActivity[];
 };
 
@@ -239,6 +241,7 @@ export async function getOverviewData(): Promise<OverviewData> {
     week,
     thisMonth,
     prevMonth,
+    prevToDate: Math.round(payRows.filter((p) => { const d = new Date(p.paid_at); return d >= prevStart && d < monthStart && Number(dayKey(d).slice(8, 10)) <= Number(todayKey.slice(8, 10)); }).reduce((s2, p) => s2 + Number(p.amount || 0), 0)),
     recent: recent.slice(0, 5),
   };
 }

@@ -148,8 +148,11 @@ export function Cockpit({
   ];
   const day = data.week[dayIdx] ?? data.week[0];
   const m = moneyTab === "this" ? data.thisMonth : data.prevMonth;
-  const other = moneyTab === "this" ? data.prevMonth : null;
-  const delta = other && other.received > 0 ? Math.round(((m.received - other.received) / other.received) * 100) : null;
+  // Pace vs last month at the same day-of-month — only once there is
+  // something to compare (avoids a scary "-100%" on the 1st).
+  const delta = moneyTab === "this" && data.prevToDate > 0 && m.received > 0
+    ? Math.round(((m.received - data.prevToDate) / data.prevToDate) * 100)
+    : null;
   const maxMonth = Math.max(data.thisMonth.received, data.prevMonth.received, 1);
 
   return (
@@ -291,7 +294,7 @@ export function Cockpit({
                 </div>
                 {delta !== null && (
                   <div className={`text-[12px] font-semibold mt-0.5 ${delta >= 0 ? "text-brand-700" : "text-saddle-700"}`}>
-                    {delta >= 0 ? "+" : ""}{delta}% vs {data.prevMonth.label} so far
+                    {delta >= 0 ? "+" : ""}{delta}% vs same point in {data.prevMonth.label}
                   </div>
                 )}
                 <div className="mt-3 flex flex-col gap-1.5">
