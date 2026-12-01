@@ -61,9 +61,13 @@ export function CalendarShell({
   personalEvents = [],
   googleConnected = false,
   editable = true,
+  focusDay,
 }: {
   lessons: CalendarLesson[];
   weekStart: Date;
+  /** YYYY-MM-DD — open straight on this day's Day view (deep links from a
+   *  client's lesson log). Ignored when it isn't inside this week. */
+  focusDay?: string;
   basePath: string;
   /** Personal + Google-imported events for the current user. Optional. */
   personalEvents?: CalendarPersonalEvent[];
@@ -96,7 +100,10 @@ export function CalendarShell({
   const weekKeys = days.map(fmtISODate);
 
   // Default selected day: today if it falls in this week, else Monday.
-  const initialDayKey = weekKeys.includes(todayKey) ? todayKey : weekKeys[0];
+  const focusInWeek = !!focusDay && weekKeys.includes(focusDay);
+  const initialDayKey = focusInWeek
+    ? (focusDay as string)
+    : weekKeys.includes(todayKey) ? todayKey : weekKeys[0];
 
   const router = useRouter();
 
@@ -106,7 +113,7 @@ export function CalendarShell({
   // Open on the WEEK view everywhere (incl. mobile) — Andrėja wants the
   // week first; the day view stays one tap away (tap a day) and the toggle
   // flips back any time.
-  const [view, setView] = useState<"week" | "day">("week");
+  const [view, setView] = useState<"week" | "day">(focusInWeek ? "day" : "week");
   const [dayKey,  setDayKey]  = useState<string>(initialDayKey);
   const [slot,    setSlot]    = useState<Slot | null>(null);
   const [selected, setSelected] = useState<CalendarLesson | null>(null);

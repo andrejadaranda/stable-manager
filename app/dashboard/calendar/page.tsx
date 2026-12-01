@@ -24,6 +24,8 @@ export default async function CalendarPage({
 }: {
   searchParams: { date?: string; view?: string };
 }) {
+  // ?view=day&date=YYYY-MM-DD → the week containing that date, opened on
+  // that day's Day view (client lesson log deep link).
   await requireBusinessAccount("owner", "employee");
 
   // Auto-complete any lessons whose time has passed, so the calendar shows the
@@ -163,6 +165,8 @@ export default async function CalendarPage({
         personalEvents={personalEvents ?? []}
         googleConnected={googleConnected ?? false}
         editable
+        focusDay={searchParams.view === "day" ? refDate : undefined}
+        key={searchParams.view === "day" ? `day-${refDate}` : "week"}
       />
 
       <FarrierPanel

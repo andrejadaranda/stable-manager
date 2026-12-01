@@ -13,7 +13,7 @@
 //   * Starts defaults to "now rounded up to next 15 min" (or `initial`).
 //   * Design system: cream surface, navy headings, orange CTA, 16px radius.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import {
   createLessonAction,
@@ -292,6 +292,37 @@ export function CreateLessonForm({
       setPriceManuallyEdited(false);
     }
   }, [usePackage, activePackage]);
+
+  // No package, no client default, no service picked → bill as a one-off
+  // lesson by default instead of silently saving €0 ("No charge"). Picks the
+  // stable's single-lesson service from the price list; the owner can still
+  // change the service/price, or attach a package later from Edit lesson.
+  const defaultSingleService = useMemo(() => {
+    const singles = services
+      .filter((s) => (s.sessions_included ?? 1) <= 1 && Number(s.base_price) > 0)
+      .sort((a, b) => Number(a.base_price) - Number(b.base_price));
+    return (
+      singles.find((s) => /vienkart|single|one[\s-]?off|drop[\s-]?in|trial/i.test(s.name)) ??
+      singles[0] ??
+      null
+    );
+  }, [services]);
+  useEffect(() => {
+    if (lessonType !== "private") return;
+    if (priceManuallyEdited) return;
+    if (activePackage && usePackage) return;
+    if (!clientId && !addingClient) return;
+    const c = clientId ? clients.find((x) => x.id === clientId) : undefined;
+    if (c?.default_lesson_price != null && Number(c.default_lesson_price) > 0) return;
+    if (!defaultSingleService) return;
+    if (selectedService && selectedService.id !== defaultSingleService.id) return;
+    if (serviceId !== defaultSingleService.id) {
+      setServiceId(defaultSingleService.id); // service effect seeds price + duration
+    } else {
+      setPrice(String(Number(defaultSingleService.base_price)));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clientId, addingClient, activePackage?.id, usePackage, lessonType, defaultSingleService?.id]);
 
   // When Starts changes, recompute Ends if the user hasn't custom-edited it.
   const [endsManuallyEdited, setEndsManuallyEdited] = useState(

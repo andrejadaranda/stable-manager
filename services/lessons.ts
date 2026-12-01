@@ -1206,8 +1206,14 @@ export type ClientLessonRow = {
   billedPrice: number;
   /** Paid so far against this client's share. */
   paid: number;
-  /** Quick payment badge: none = no charge; the rest compare paid vs billed. */
-  payState: "none" | "paid" | "partial" | "unpaid";
+  /** Quick payment badge: package = drawn from a subscription; none = no
+   *  charge set; the rest compare paid vs billed. */
+  payState: "package" | "none" | "paid" | "partial" | "unpaid";
+  /** Package (abonementas) this lesson is drawn from, if any. */
+  package_id: string | null;
+  /** 1-based position within the package by date (e.g. 3 of 8). */
+  package_position: number | null;
+  package_total: number | null;
 };
 
 export async function getClientLessons(
@@ -1240,7 +1246,7 @@ export async function getClientLessons(
     .from("lessons")
     .select(
       `
-      id, starts_at, ends_at, status, price, lesson_type,
+      id, starts_at, ends_at, status, price, lesson_type, package_id,
       horse:horses!lessons_horse_id_fkey(id, name),
       trainer:profiles(id, full_name),
       payments(amount, lesson_participant_id)
@@ -1260,12 +1266,40 @@ export async function getClientLessons(
   const { data, error } = await q.limit(opts.limit ?? 10);
   if (error) throw error;
 
-  return ((data ?? []) as unknown as Array<{
+  const rows = (data ?? []) as unknown as Array<{
     id: string; starts_at: string; ends_at: string; status: ClientLessonRow["status"];
-    price: number | null; lesson_type: string | null;
+    price: number | null; lesson_type: string | null; package_id: string | null;
     horse: ClientLessonRow["horse"]; trainer: ClientLessonRow["trainer"];
     payments: Array<{ amount: number | string; lesson_participant_id: string | null }> | null;
-  }>).map((l) => {
+  }>;
+
+  // Package lessons → "3 / 8" ordinal, counted across ALL the package's
+  // non-cancelled lessons by date (not just the rows on this page).
+  const pkgIds = Array.from(new Set(rows.map((r) => r.package_id).filter(Boolean) as string[]));
+  const positionByLessonId = new Map<string, number>();
+  const totalByPkg = new Map<string, number>();
+  if (pkgIds.length > 0) {
+    const [allRes, pkgRes] = await Promise.all([
+      supabase
+        .from("lessons")
+        .select("id, package_id, starts_at")
+        .in("package_id", pkgIds)
+        .neq("status", "cancelled")
+        .order("starts_at", { ascending: true }),
+      supabase.from("lesson_packages").select("id, total_lessons").in("id", pkgIds),
+    ]);
+    for (const p of (pkgRes.data ?? []) as { id: string; total_lessons: number }[]) {
+      totalByPkg.set(p.id, Number(p.total_lessons));
+    }
+    const running = new Map<string, number>();
+    for (const r of (allRes.data ?? []) as { id: string; package_id: string }[]) {
+      const n = (running.get(r.package_id) ?? 0) + 1;
+      running.set(r.package_id, n);
+      positionByLessonId.set(r.id, n);
+    }
+  }
+
+  return rows.map((l) => {
     const part = l.lesson_type === "group" ? partByLesson.get(l.id) : undefined;
     // Group row → this child's share + payments tagged with their participant
     // id. Individual row → the lesson price + its non-participant payments.
@@ -1274,14 +1308,20 @@ export async function getClientLessons(
       const matches = part ? p.lesson_participant_id === part.id : !p.lesson_participant_id;
       return matches ? s + (Number(p.amount) || 0) : s;
     }, 0);
+    const onPackage = !part && !!l.package_id;
     const payState: ClientLessonRow["payState"] =
-      billedPrice <= 0            ? "none" :
-      paid >= billedPrice - 0.001 ? "paid" :
-      paid > 0                    ? "partial" : "unpaid";
+      onPackage && billedPrice <= 0 ? "package" :
+      billedPrice <= 0 && paid > 0  ? "paid" :
+      billedPrice <= 0              ? "none" :
+      paid >= billedPrice - 0.001   ? "paid" :
+      paid > 0                      ? "partial" : "unpaid";
     return {
       id: l.id, starts_at: l.starts_at, ends_at: l.ends_at, status: l.status,
       price: Number(l.price) || 0, horse: l.horse, trainer: l.trainer,
-      billedPrice, paid, payState,
+      billedPrice: billedPrice > 0 ? billedPrice : paid, paid, payState,
+      package_id: onPackage ? l.package_id : null,
+      package_position: onPackage ? positionByLessonId.get(l.id) ?? null : null,
+      package_total: onPackage ? totalByPkg.get(l.package_id as string) ?? null : null,
     };
   });
 }

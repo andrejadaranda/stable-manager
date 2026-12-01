@@ -474,7 +474,7 @@ function LessonList({
         return (
           <Link
             key={l.id}
-            href={`/dashboard/calendar?date=${dayKey}`}
+            href={`/dashboard/calendar?view=day&date=${dayKey}`}
             className="bg-white border border-ink-100 rounded-2xl shadow-soft px-4 py-3.5 flex items-center gap-3.5 hover:border-brand-200 active:scale-[0.99] transition-all"
             title="Open this day in the calendar"
           >
@@ -491,8 +491,15 @@ function LessonList({
               </div>
               {l.status !== "cancelled" && (
                 <div className="text-[12px] mt-1 truncate">
-                  {l.payState === "none" ? (
-                    <span className="text-ink-400">No charge</span>
+                  {l.payState === "package" ? (
+                    <span className="text-brand-700 font-semibold">
+                      Package
+                      {l.package_position != null && l.package_total != null
+                        ? ` · ${l.package_position} of ${l.package_total}`
+                        : ""}
+                    </span>
+                  ) : l.payState === "none" ? (
+                    <span className="text-ink-400">No price set</span>
                   ) : l.payState === "paid" ? (
                     <span className="text-brand-700 font-semibold">Paid · €{l.billedPrice.toFixed(2)}</span>
                   ) : l.payState === "partial" ? (
