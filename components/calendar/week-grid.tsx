@@ -61,6 +61,36 @@ export const VISIT_CHIP_STYLE: Record<
     ink: "text-sky-900",
     meta: "text-sky-700",
   },
+  dentist: {
+    bg: "bg-violet-50/90",
+    border: "border border-violet-200",
+    ink: "text-violet-900",
+    meta: "text-violet-700",
+  },
+  deworming: {
+    bg: "bg-emerald-50/90",
+    border: "border border-emerald-200",
+    ink: "text-emerald-900",
+    meta: "text-emerald-700",
+  },
+  vaccination: {
+    bg: "bg-teal-50/90",
+    border: "border border-teal-200",
+    ink: "text-teal-900",
+    meta: "text-teal-700",
+  },
+  physio: {
+    bg: "bg-pink-50/90",
+    border: "border border-pink-200",
+    ink: "text-pink-900",
+    meta: "text-pink-700",
+  },
+  other: {
+    bg: "bg-slate-50/90",
+    border: "border border-slate-200",
+    ink: "text-slate-900",
+    meta: "text-slate-700",
+  },
 };
 
 /** Format a "YYYY-MM-DDTHH:mm" local string back into "HH:mm" for tooltip. */
