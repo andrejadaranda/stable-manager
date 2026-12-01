@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 export default async function HorsesPage() {
   const session = await requirePageRole("owner", "employee");
 
-  const [board, clients, careDefaults] = await Promise.all([
+  const [board, careDefaults, clients] = await Promise.all([
     getHorseBoard(),
     getCareDefaults().catch(() => ({})),
     listClients({ activeOnly: true }).catch(() => [] as Array<{ id: string; full_name: string }>),
