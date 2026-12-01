@@ -14,6 +14,7 @@ import { listClients } from "@/services/clients";
 import { getSession, requireRole } from "@/lib/auth/session";
 import { getStableFeatures } from "@/services/features";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { LogSessionPanel } from "@/components/sessions/log-session-panel";
 import { SessionFilterBar } from "@/components/sessions/session-filter-bar";
 import { SessionsHero } from "@/components/sessions/sessions-hero";
@@ -24,6 +25,8 @@ export const dynamic = "force-dynamic";
 export default async function SessionsPage() {
   const ctx = await getSession();
   requireRole(ctx, "owner", "employee");
+  // 2026-12-01: sessions live on the Horses hub (+ each horse's Work tab).
+  if (ctx.accountType !== "personal") redirect("/dashboard/horses");
 
   const features = await getStableFeatures();
   if (!features.sessions) {

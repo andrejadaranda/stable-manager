@@ -34,11 +34,11 @@ export function LogSessionPanel({
         className="
           inline-flex items-center justify-center gap-1.5
           h-10 px-4 rounded-xl text-sm font-medium
-          bg-brand-600 text-white shadow-sm hover:bg-brand-700 active:bg-brand-800
+          bg-saddle-300 text-brand-900 shadow-sm hover:bg-saddle-200
           transition-colors
         "
       >
-        + Log session
+        + Log ride
       </button>
     );
   }

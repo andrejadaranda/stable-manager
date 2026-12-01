@@ -81,6 +81,7 @@ export async function createSessionAction(
   }
 
   revalidatePath("/dashboard/sessions");
+  revalidatePath("/dashboard/horses");
   if (horseId) revalidatePath(`/dashboard/horses/${horseId}`);
   revalidatePath("/dashboard");
   return { error: null, success: true };
@@ -139,6 +140,7 @@ export async function updateSessionAction(
   }
 
   revalidatePath("/dashboard/sessions");
+  revalidatePath("/dashboard/horses");
   return { error: null, success: true };
 }
 
@@ -164,5 +166,6 @@ export async function deleteSessionAction(
   }
 
   revalidatePath("/dashboard/sessions");
+  revalidatePath("/dashboard/horses");
   return { error: null, success: true };
 }

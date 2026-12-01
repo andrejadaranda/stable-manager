@@ -38,8 +38,6 @@ const NAV: Record<Role, Item[]> = {
   owner: [
     { href: "/dashboard",               label: "Overview",      icon: <IconHome /> },
     { href: "/dashboard/calendar",      label: "Calendar",      icon: <IconCal />  },
-    { href: "/dashboard/welfare",       label: "Welfare",       icon: <IconHeart /> },
-    { href: "/dashboard/sessions",      label: "Sessions",      icon: <IconActivity />, feature: "sessions" },
     { href: "/dashboard/horses",        label: "Horses",        icon: <IconHorse /> },
     { href: "/dashboard/clients",         label: "Clients",         icon: <IconUsers /> },
     { href: "/dashboard/chat",            label: "Messages",        icon: <IconChat />, feature: "chat", badgeKey: "inbox" },
@@ -54,8 +52,6 @@ const NAV: Record<Role, Item[]> = {
   employee: [
     { href: "/dashboard",               label: "Overview",      icon: <IconHome /> },
     { href: "/dashboard/calendar",      label: "Calendar",      icon: <IconCal />  },
-    { href: "/dashboard/welfare",       label: "Welfare",       icon: <IconHeart /> },
-    { href: "/dashboard/sessions",      label: "Sessions",      icon: <IconActivity />, feature: "sessions" },
     { href: "/dashboard/horses",        label: "Horses",        icon: <IconHorse /> },
     { href: "/dashboard/clients",         label: "Clients",         icon: <IconUsers /> },
     { href: "/dashboard/chat",            label: "Messages",        icon: <IconChat />, feature: "chat", badgeKey: "inbox" },

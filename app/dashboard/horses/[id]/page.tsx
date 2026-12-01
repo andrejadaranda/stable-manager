@@ -19,6 +19,7 @@ import {
 } from "@/services/horseProfile";
 import { listSessions } from "@/services/sessions";
 import { listClients } from "@/services/clients";
+import { getHorse } from "@/services/horses";
 import { getHealthSummary, listHealthRecords } from "@/services/horseHealth";
 import { HorseProfileHero } from "@/components/horses/HorseProfileHero";
 import { HorseProfileTabs } from "@/components/horses/HorseProfileTabs";
@@ -32,7 +33,7 @@ import { ScheduleRail } from "@/components/horses/ScheduleRail";
 import { getCareVisitsForHorse } from "@/services/farrierVisits";
 import { getHorseOutstanding } from "@/services/horseBalance";
 import { HorseOutstandingCard } from "@/components/horses/HorseOutstandingCard";
-import { ComingSoonTab } from "@/components/horses/ComingSoonTab";
+import { WorkGoalCard } from "@/components/horses/work-goal-card";
 import { listChargesForHorse } from "@/services/boarding";
 import { listBoardingRates } from "@/services/boardingRates";
 import { listChargesForHorse as listMiscChargesForHorse } from "@/services/clientCharges";
@@ -43,8 +44,15 @@ export const dynamic = "force-dynamic";
 
 type SearchParams = { tab?: string };
 
-const VALID_TABS = ["overview", "sessions", "boarding", "health", "goals", "media"] as const;
-type Tab = (typeof VALID_TABS)[number];
+// 2026-12-01: Work · Care · Money · Info. Old tab names still resolve
+// (links in emails, reminders, bookmarks).
+type Tab = "work" | "care" | "money" | "info";
+const TAB_ALIAS: Record<string, Tab> = {
+  work: "work", sessions: "work", goals: "work",
+  care: "care", health: "care",
+  money: "money", boarding: "money",
+  info: "info", overview: "info", media: "info",
+};
 
 // RFC-4122 UUID regex. We validate before touching the DB so a stray URL like
 // /dashboard/horses/new (or any junk in the slot where an id belongs) returns
@@ -66,10 +74,7 @@ export default async function HorseDetailPage({
   const horse = await getHorseProfileSummary(params.id);
   if (!horse) notFound();
 
-  const tab: Tab =
-    (VALID_TABS as readonly string[]).includes(searchParams.tab ?? "")
-      ? (searchParams.tab as Tab)
-      : "overview";
+  const tab: Tab = TAB_ALIAS[searchParams.tab ?? ""] ?? "work";
 
   // Fetch tab-specific data only for the active tab. Schedule rail is
   // always loaded because it's visible on every tab on desktop.
@@ -83,23 +88,47 @@ export default async function HorseDetailPage({
   const careVisits = await getCareVisitsForHorse(params.id).catch(() => []);
 
   let tabContent: React.ReactNode = null;
-  if (tab === "overview") {
+  if (tab === "info") {
     // Identity-first: the heavy activity charts live on the Sessions tab
     // ("Training load"), so Overview needs no extra queries here.
     tabContent = <OverviewTab horse={horse} careVisits={careVisits} />;
-  } else if (tab === "sessions") {
-    const [sessions, clients] = await Promise.all([
+  } else if (tab === "work") {
+    const [sessions, clients, rawHorse] = await Promise.all([
       listSessions({ horseId: params.id, limit: 100 }),
       listClients({ activeOnly: true }),
+      getHorse(params.id).catch(() => null),
     ]);
+    // This week (Mon, Vilnius) — lessons from the hero summary + own
+    // training sessions (sessions auto-made from lessons aren't double counted).
+    const todayK = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Vilnius", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const dow = (new Date(`${todayK}T12:00:00Z`).getUTCDay() + 6) % 7;
+    const mondayK = new Date(Date.parse(`${todayK}T12:00:00Z`) - dow * 86400000).toISOString().slice(0, 10);
+    const ownSessions = sessions.filter((s) => {
+      const r = s as unknown as { lesson_id?: string | null; started_at?: string };
+      if (r.lesson_id || !r.started_at) return false;
+      const k = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Vilnius", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(r.started_at));
+      return k >= mondayK && k <= todayK;
+    }).length;
+    const lessonsWeek = horse.week?.lesson_count ?? 0;
+    const hx = (rawHorse ?? {}) as unknown as { work_goal?: string | null; weekly_target?: number | null; weekly_lesson_limit?: number | null };
     tabContent = (
-      <SessionsTab
-        sessions={sessions}
-        horseId={params.id}
-        clients={clients.map((c) => ({ id: c.id, full_name: c.full_name }))}
-      />
+      <div className="flex flex-col gap-4">
+        <WorkGoalCard
+          horseId={params.id}
+          goal={hx.work_goal ?? null}
+          weeklyTarget={hx.weekly_target ?? null}
+          ridesThisWeek={lessonsWeek + ownSessions}
+          weeklyLimit={hx.weekly_lesson_limit ?? null}
+          lessonsThisWeek={lessonsWeek}
+        />
+        <SessionsTab
+          sessions={sessions}
+          horseId={params.id}
+          clients={clients.map((c) => ({ id: c.id, full_name: c.full_name }))}
+        />
+      </div>
     );
-  } else if (tab === "boarding") {
+  } else if (tab === "money") {
     const [charges, ownerClient, allClients, miscCharges, ownProfile, boardingRates] = await Promise.all([
       listChargesForHorse(params.id),
       horse.owner_client_id ? getClient(horse.owner_client_id) : Promise.resolve(null),
@@ -126,7 +155,7 @@ export default async function HorseDetailPage({
         selfDisplayName={ownProfile?.full_name ?? undefined}
       />
     );
-  } else if (tab === "health") {
+  } else if (tab === "care") {
     const canManageGuests = session.role === "owner" || session.role === "employee";
     const [summary, records, guestTokens] = await Promise.all([
       getHealthSummary(params.id),
@@ -145,22 +174,6 @@ export default async function HorseDetailPage({
           />
         )}
       </div>
-    );
-  } else if (tab === "goals") {
-    tabContent = (
-      <ComingSoonTab
-        title="Goals & progress — coming June"
-        body="Long-term goals per horse and per-rider training arcs ship in the June update. For now keep goals in the horse's Notes field — they'll migrate over when this tab launches."
-        availability="Not yet available"
-      />
-    );
-  } else if (tab === "media") {
-    tabContent = (
-      <ComingSoonTab
-        title="Media"
-        body="Training photos and videos. Trainers can tag specific riders."
-        availability="Phase 5"
-      />
     );
   }
 

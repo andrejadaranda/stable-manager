@@ -9,10 +9,10 @@ type Tab = { key: string; label: string };
 // from the tab strip until they ship — clicking "Coming soon" feels
 // broken even when the page renders a polite placeholder.
 const TABS: Tab[] = [
-  { key: "overview", label: "Overview" },
-  { key: "sessions", label: "Sessions" },
-  { key: "boarding", label: "Boarding" },
-  { key: "health",   label: "Health" },
+  { key: "work",  label: "Work" },
+  { key: "care",  label: "Care" },
+  { key: "money", label: "Money" },
+  { key: "info",  label: "Info" },
 ];
 
 export function HorseProfileTabs({
@@ -30,7 +30,7 @@ export function HorseProfileTabs({
       {TABS.map((t) => {
         const isActive = t.key === activeTab;
         const href =
-          t.key === "overview"
+          t.key === "work"
             ? `/dashboard/horses/${horseId}`
             : `/dashboard/horses/${horseId}?tab=${t.key}`;
         return (

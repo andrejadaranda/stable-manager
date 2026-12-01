@@ -7,6 +7,7 @@
 // view to "At risk only" / "Resting" / "All".
 
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requirePageRole } from "@/lib/auth/redirects";
 import { getWelfareSnapshot, type WelfareState, type HorseWelfareCard, type WelfareSnapshot } from "@/services/welfare";
 import { PageHeader, HelpHint } from "@/components/ui";
@@ -44,7 +45,9 @@ export default async function WelfarePage({
 }: {
   searchParams: { filter?: string };
 }) {
-  await requirePageRole("owner", "employee");
+  const who = await requirePageRole("owner", "employee");
+  // 2026-12-01: welfare lives on the Horses hub for stables.
+  if (who.accountType !== "personal") redirect("/dashboard/horses?f=attention");
   const snapshot = await getWelfareSnapshot();
 
   const filter: Filter =
