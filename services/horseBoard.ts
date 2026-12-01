@@ -134,7 +134,7 @@ export async function getHorseBoard(): Promise<HorseBoard> {
   const horses: BoardHorse[] = (horsesRes.data ?? []).map((h: any) => {
     const departed = !!h.boarding_end_date && h.boarding_end_date < today;
     const boarder = !!h.owner_client_id;
-    const inLessons = !boarder || !!h.available_for_lessons;
+    const inLessons = boarder ? !!h.available_for_lessons : !h.exclude_from_lessons;
     const ld = lessonDays.get(h.id) ?? new Map<string, number>();
     const sd = sessionDays.get(h.id) ?? new Set<string>();
     let rides = 0, lessons = 0;

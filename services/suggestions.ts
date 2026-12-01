@@ -47,7 +47,7 @@ export async function getSmartSuggestions(): Promise<Suggestion[]> {
       // stable inventory only.
       .select("id, name, weekly_lesson_limit, active")
       .eq("active", true)
-      .or("owner_client_id.is.null,available_for_lessons.is.true"),
+      .or("and(owner_client_id.is.null,exclude_from_lessons.is.false),available_for_lessons.is.true"),
     supabase
       .from("lessons")
       .select("horse_id, starts_at")

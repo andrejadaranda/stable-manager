@@ -78,7 +78,7 @@ export async function listHorses(opts?: {
   if (opts?.activeOnly) q = q.eq("active", true);
   if (opts?.lessonsOnly) {
     // Postgres OR: stable-owned, or client-owned-and-opted-in.
-    q = q.or("owner_client_id.is.null,available_for_lessons.is.true");
+    q = q.or("and(owner_client_id.is.null,exclude_from_lessons.is.false),available_for_lessons.is.true");
   }
   if (opts?.excludeDeparted) {
     const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Vilnius" });

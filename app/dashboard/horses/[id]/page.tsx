@@ -84,6 +84,9 @@ export default async function HorseDetailPage({
   const outstanding = await getHorseOutstanding(params.id).catch(() => ({ total_cents: 0, lines: [] }));
   // Farrier/vet visits feed the Health tab (single source of truth).
   const careVisits = await getCareVisitsForHorse(params.id).catch(() => []);
+  // "Used in stable lessons" — boarders opt in, stable horses opt out.
+  const flags = (await getHorse(params.id).catch(() => null)) as unknown as { exclude_from_lessons?: boolean; available_for_lessons?: boolean } | null;
+  const inLessons = horse.owner_client_id ? !!flags?.available_for_lessons : !flags?.exclude_from_lessons;
 
   let tabContent: React.ReactNode = null;
   if (tab === "info") {
@@ -185,7 +188,7 @@ export default async function HorseDetailPage({
 
   return (
     <div className="flex flex-col gap-4 max-w-3xl w-full mx-auto pb-24">
-      <HorseHeader horse={horse} tab={tab} outstandingCents={outstanding.total_cents} />
+      <HorseHeader horse={horse} tab={tab} outstandingCents={outstanding.total_cents} inLessons={inLessons} />
       <div className="min-w-0">{tabContent}</div>
     </div>
   );

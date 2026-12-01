@@ -6,6 +6,7 @@ import Link from "next/link";
 import type { HorseProfileSummary } from "@/services/horseProfile";
 import { EditHorseButton } from "./edit-horse-dialog";
 import { horseAsHorseRow } from "./HorseProfileHero";
+import { LessonUseToggle } from "./lesson-use-toggle";
 
 const TABS: Array<{ key: string; label: string }> = [
   { key: "work", label: "Work" },
@@ -19,10 +20,12 @@ export function HorseHeader({
   horse,
   tab,
   outstandingCents,
+  inLessons,
 }: {
   horse: HorseProfileSummary;
   tab: string;
   outstandingCents: number;
+  inLessons: boolean;
 }) {
   const age = horse.date_of_birth
     ? Math.floor((Date.now() - new Date(horse.date_of_birth).getTime()) / (365.25 * 86400000))
@@ -60,17 +63,15 @@ export function HorseHeader({
         ) : (
           <span className="text-[11.5px] font-semibold px-2 py-0.5 rounded-full bg-white/15">Stable horse</span>
         )}
-        {boarder && (
-          <Link href={`/dashboard/horses/${horse.id}?tab=money`} className="text-[11.5px] font-semibold px-2 py-0.5 rounded-full bg-white/15 hover:bg-white/25">
-            {horse.available_for_lessons ? "In lessons" : "Not in lessons"}
-          </Link>
-        )}
+
         {outstandingCents > 0 && (
           <Link href={`/dashboard/horses/${horse.id}?tab=money`} className="text-[11.5px] font-bold px-2 py-0.5 rounded-full bg-alert-100 text-alert-800">
             Owes €{(outstandingCents / 100).toFixed(0)}
           </Link>
         )}
       </div>
+
+      <LessonUseToggle horseId={horse.id} initial={inLessons} boarder={boarder} />
 
       <nav aria-label="Horse sections" className="flex bg-white/10 rounded-[10px] p-[3px] mt-3">
         {TABS.map((t) => (
