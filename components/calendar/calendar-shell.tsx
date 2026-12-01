@@ -34,7 +34,7 @@ import { EditLessonDialog } from "./edit-lesson-dialog";
 import { PersonalEventDialog } from "./personal-event-dialog";
 import { WeekGrid } from "./week-grid";
 import { DayGrid } from "./day-grid";
-import { DayAgenda } from "./day-agenda";
+import { AgendaV2 } from "./agenda-v2";
 import { rescheduleLessonAction } from "@/app/dashboard/calendar/reschedule-action";
 import { HelpHint } from "@/components/ui";
 
@@ -376,6 +376,7 @@ export function CalendarShell({
 
   return (
     <div className="flex flex-col gap-5">
+      <div className="hidden md:flex flex-col gap-5">
       <CalendarHero
         rangeLabel={rangeLabel}
         view={view}
@@ -479,6 +480,8 @@ export function CalendarShell({
         )}
       </div>
 
+      </div>
+
       {/* Schedule-conflict warnings — lesson overlapping a personal/Google
           event. Informational only; the owner decides what to move. */}
       {conflicts.length > 0 && (
@@ -556,27 +559,28 @@ export function CalendarShell({
         )}
       </div>
 
-      {/* Mobile view -------------------------------------------------- */}
+      {/* Mobile view — agenda v2 -------------------------------------- */}
       <div className="md:hidden">
-        <DayAgenda
+        <AgendaV2
           days={days}
           weekKeys={weekKeys}
           todayKey={todayKey}
-          selectedKey={dayKey}
+          dayKey={dayKey}
           onSelectDay={setDayKey}
-          lessons={showLongrein ? (byDay.get(dayKey) ?? []) : []}
-          farrierVisits={showLongrein ? (farrierByDay.get(dayKey) ?? []) : []}
-          blocks={showLongrein ? (blocksByDay.get(dayKey) ?? []) : []}
-          events={eventsForDay(dayKey)}
-          onLessonClick={handleLessonClick}
-          onEventClick={handleEventClick}
-          onCreate={() => {
-            // Mobile FAB: open form prefilled to selected day at next
-            // 15-min mark in the future (or 09:00 if the day is in the past).
-            setSlot(seedSlotForDay(dayKey));
-          }}
-          onSlotCreate={handleCreateAt}
+          byDay={showLongrein ? byDay : EMPTY_LESSONS}
+          farrierByDay={showLongrein ? farrierByDay : EMPTY_FARRIER}
+          eventsForDay={eventsForDay}
+          prevHref={`${basePath}?view=day&date=${prev}`}
+          nextHref={`${basePath}?view=day&date=${next}`}
+          todayHref={`${basePath}?view=day&date=${todayKey}`}
+          monthHref={`${basePath}?view=month&date=${dayKey}`}
           editable={editable}
+          clients={clients.map((c) => ({ id: c.id, full_name: c.full_name }))}
+          activePackagesByClient={activePackagesByClient}
+          onEditLesson={(l) => setSelected(l)}
+          onEventClick={handleEventClick}
+          onCreateAt={handleCreateAt}
+          onNewEvent={() => setEventSlot(seedSlotForDay(dayKey))}
         />
       </div>
 

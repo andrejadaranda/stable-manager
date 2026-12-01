@@ -1052,7 +1052,7 @@ export type CalendarLesson = {
    *  badge + audit reports. */
   over_limit_reason: string | null;
   horse:   { id: string; name: string } | null;
-  client:  { id: string; full_name: string } | null;
+  client:  { id: string; full_name: string; phone?: string | null; guardian_phone?: string | null } | null;
   trainer: { id: string; full_name: string | null } | null;
   service: { id: string; name: string } | null;
   /** Computed in TS from the joined payments rows. */
@@ -1089,7 +1089,7 @@ export async function getCalendar(from: string, to: string): Promise<CalendarLes
       id, starts_at, ends_at, status, price, notes, package_id, service_id, over_limit_reason, max_participants, lesson_type, arena_id,
       arena:arenas!lessons_arena_id_fkey(id, name, color),
       horse:horses!lessons_horse_id_fkey(id, name),
-      client:clients!lessons_client_id_fkey(id, full_name),
+      client:clients!lessons_client_id_fkey(id, full_name, phone, guardian_phone),
       trainer:profiles(id, full_name),
       service:services(id, name),
       payments(amount)

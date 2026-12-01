@@ -30,7 +30,9 @@ export default async function CalendarPage({
 
   // Auto-complete any lessons whose time has passed, so the calendar shows the
   // right status immediately (not only after the daily cron). Best-effort.
-  await autoCompletePastLessons().catch(() => {});
+  // Kicked off now, awaited together with the reads below (was a blocking
+  // round-trip before every calendar load).
+  const autoCompleteP = autoCompletePastLessons().catch(() => {});
 
   const ref = searchParams.date ? new Date(searchParams.date) : new Date();
   const refDate = fmtISODate(ref);
@@ -60,7 +62,7 @@ export default async function CalendarPage({
       listArenas({ activeOnly: true }).catch(() => []),
       listActivePackagesForStable().catch(() => ({})),
     ]);
-    const mGoogleConnected = await isGoogleConnected().catch(() => false);
+    const [mGoogleConnected] = await Promise.all([isGoogleConnected().catch(() => false), autoCompleteP]);
     const prev = new Date(ref.getFullYear(), ref.getMonth() - 1, 1);
     const next = new Date(ref.getFullYear(), ref.getMonth() + 1, 1);
     return (
@@ -117,7 +119,10 @@ export default async function CalendarPage({
     // isn't offered for new ones.
     listHorses({ excludeDeparted: true }).catch(() => []),
   ]);
-  const blocks = await listAvailabilityBlocks(start.toISOString(), end.toISOString()).catch(() => []);
+  const [blocks] = await Promise.all([
+    listAvailabilityBlocks(start.toISOString(), end.toISOString()).catch(() => []),
+    autoCompleteP,
+  ]);
 
   // Fresh-stable nudge: if no horses or no clients, calendar can't book
   // anything yet — show a guided empty state instead of an empty grid.
@@ -146,7 +151,7 @@ export default async function CalendarPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-3">
+      <div className="hidden md:flex items-center justify-between gap-3">
         <CalendarViewToggle view="week" weekDate={refDate} monthDate={refDate} basePath="/dashboard/calendar" />
         <CalendarSearchButton />
       </div>

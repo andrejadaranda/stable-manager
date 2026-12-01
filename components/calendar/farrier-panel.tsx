@@ -6,7 +6,7 @@
 // an optional cost (the owner's debt for the work) and a note (what the
 // farrier/vet said). Self-contained — no coupling to the lessons grid.
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type {
   CalendarFarrierVisit,
@@ -63,6 +63,14 @@ export function FarrierPanel({
   const [modal, setModal] = useState<null | { edit?: CalendarFarrierVisit }>(null);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+
+  // The mobile agenda's "+" menu dispatches this to open "New visit".
+  useEffect(() => {
+    if (!editable) return;
+    const open = () => setModal({});
+    window.addEventListener("longrein:new-care-visit", open);
+    return () => window.removeEventListener("longrein:new-care-visit", open);
+  }, [editable]);
 
   const sorted = useMemo(
     () => [...visits].sort((a, b) => a.starts_at.localeCompare(b.starts_at)),
