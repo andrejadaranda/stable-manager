@@ -34,6 +34,8 @@ import { SmartSuggestions } from "@/components/dashboard/smart-suggestions";
 import { BirthdaysWidget } from "@/components/dashboard/birthdays-widget";
 import { InboxWidget } from "@/components/dashboard/inbox-widget";
 import { MetricsPanel } from "@/components/dashboard/metrics-panel";
+import { Cockpit } from "@/components/dashboard/cockpit";
+import { getOverviewData } from "@/services/overview";
 import { getOnboardingStatus } from "@/services/onboarding";
 import { getSmartSuggestions } from "@/services/suggestions";
 import { getUpcomingBirthdays } from "@/services/birthdays";
@@ -118,6 +120,39 @@ export default async function DashboardHome({
     day: "numeric",
     timeZone: "Europe/Vilnius",
   }).format(new Date());
+
+  // Business stables get the owner cockpit (layout "A v2"). If its data read
+  // fails for any reason, fall through to the classic overview below so the
+  // home page never breaks.
+  if (!isPersonal) {
+    const overview = await getOverviewData().catch((err) => {
+      console.error("[dashboard] overview failed:", err);
+      return null;
+    });
+    if (overview) {
+      const dateLabel = new Intl.DateTimeFormat("en-GB", {
+        weekday: "short", day: "numeric", month: "short", timeZone: "Europe/Vilnius",
+      }).format(new Date());
+      return (
+        <div className="flex flex-col gap-4">
+          <OnboardingChecklist status={onboarding} />
+          <Cockpit
+            firstName={firstName}
+            dateLabel={dateLabel}
+            isOwner={s.isOwner}
+            outstanding={Math.max(0, Number(s.outstandingBalance ?? 0))}
+            data={overview}
+            suggestions={suggestions}
+            inbox={
+              <InboxWidget joinOpen={openJoinRequests} lessonOpen={openLessonRequests} careOpen={openCareRequests} />
+            }
+            notes={<RemindersBlock />}
+          />
+          <BirthdaysWidget items={birthdays} />
+        </div>
+      );
+    }
+  }
 
   return (
     <div className="flex flex-col gap-6">
