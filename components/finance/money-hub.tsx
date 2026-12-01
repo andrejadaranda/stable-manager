@@ -29,8 +29,9 @@ const EXP_CATS: Array<[string, string]> = [
 ];
 
 export function MoneyHub({
-  initialTab, monthLabel, prevHref, nextHref, inTotal, outTotal, expected, owed, activity, income, costs, trend, horses, paymentPanel, today,
+  initialTab, monthLabel, prevHref, nextHref, inTotal, outTotal, expected, forecast, owed, activity, income, costs, trend, horses, paymentPanel, today,
 }: {
+  forecast: { received: number; pending: number; projected: number; expected: number };
   initialTab: Tab;
   monthLabel: string;
   prevHref: string;
@@ -70,9 +71,10 @@ export function MoneyHub({
 
   const tabs: Array<[Tab, string]> = [["overview", "Overview"], ["owed", owedTotal > 0 ? `Owed · ${eur(owedTotal)}` : "Owed"], ["activity", "In & out"]];
   const left = inTotal - outTotal;
+  void expected;
 
   return (
-    <div className="flex flex-col gap-4 -mx-4 -mt-2 md:mx-0 md:mt-0 max-w-3xl md:mx-auto w-full pb-28">
+    <div className="flex flex-col gap-4 -mx-4 -mt-2 md:mx-auto md:mt-0 md:max-w-3xl md:w-full pb-28">
       <div className="bg-brand-700 text-white px-4 pt-4 pb-4 rounded-b-[22px] md:rounded-3xl">
         <div className="flex items-center gap-2">
           <Link href={prevHref} aria-label="Previous month" className="w-8 h-8 rounded-lg border border-white/25 inline-flex items-center justify-center">‹</Link>
@@ -84,7 +86,6 @@ export function MoneyHub({
           <div className="rounded-xl bg-white/10 px-3 py-2"><div className="text-[11px] text-brand-200">Out</div><div className="text-[19px] font-bold">{eur(outTotal)}</div></div>
           <div className="rounded-xl bg-white/10 px-3 py-2"><div className="text-[11px] text-brand-200">Left</div><div className={`text-[19px] font-bold ${left < 0 ? "text-alert-200" : "text-brand-100"}`}>{eur(left)}</div></div>
         </div>
-        {expected > 0 && <div className="text-[12.5px] text-brand-200 mt-2.5">Expected this month (paid + owed + booked): {eur(expected)}</div>}
         <nav aria-label="Money sections" className="flex bg-white/10 rounded-[10px] p-[3px] mt-3">
           {tabs.map(([k, l]) => (
             <button key={k} type="button" onClick={() => go(k)} aria-current={tab === k ? "page" : undefined}
@@ -105,8 +106,13 @@ export function MoneyHub({
                 <span className="text-[13px] font-bold text-alert-800">Open ›</span>
               </button>
             )}
-            <Bars title="WHERE IT CAME FROM" rows={income} color="bg-brand-600" empty="No payments this month yet." />
-            <Bars title="WHERE IT WENT" rows={costs} color="bg-saddle-500" empty="No expenses this month." />
+            <MonthPlan f={forecast} prev={trend.length > 1 ? trend[trend.length - 2] : null} />
+            {(income.some((r) => r.amount > 0) || costs.some((r) => r.amount > 0)) ? (
+              <div className="grid md:grid-cols-2 gap-3">
+                <Bars title="WHERE IT CAME FROM" rows={income} color="bg-brand-600" empty="No payments yet." />
+                <Bars title="WHERE IT WENT" rows={costs} color="bg-saddle-500" empty="No expenses yet." />
+              </div>
+            ) : null}
             <Trend points={trend} />
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
               {[
@@ -145,6 +151,34 @@ export function MoneyHub({
       </button>
       {expOpen && <ExpenseSheet horses={horses} today={today} onClose={() => setExpOpen(false)} onSaved={() => { setExpOpen(false); router.refresh(); }} />}
     </div>
+  );
+}
+
+function MonthPlan({ f, prev }: { f: { received: number; pending: number; projected: number; expected: number }; prev: TrendPoint | null }) {
+  const total = Math.max(1, f.expected);
+  const seg = (n: number) => `${Math.max(0, (n / total) * 100)}%`;
+  return (
+    <section className="bg-white rounded-2xl border border-ink-100 px-4 py-3">
+      <div className="flex items-baseline justify-between">
+        <div className="text-[11px] font-bold tracking-wider text-ink-400">THIS MONTH</div>
+        <div className="text-[12px] text-ink-500">expected <b className="text-ink-900">{eur(f.expected)}</b></div>
+      </div>
+      <div className="flex h-3 rounded-full overflow-hidden bg-ink-100 mt-2.5">
+        <div className="bg-brand-600" style={{ width: seg(f.received) }} />
+        <div className="bg-alert-500" style={{ width: seg(f.pending) }} />
+        <div className="bg-ink-300" style={{ width: seg(f.projected) }} />
+      </div>
+      <div className="grid grid-cols-3 gap-2 mt-2.5">
+        <div><div className="text-[16px] font-bold text-brand-800">{eur(f.received)}</div><div className="text-[11px] text-ink-500 flex items-center gap-1"><i className="w-2 h-2 rounded-sm bg-brand-600" />received</div></div>
+        <div><div className="text-[16px] font-bold text-alert-700">{eur(f.pending)}</div><div className="text-[11px] text-ink-500 flex items-center gap-1"><i className="w-2 h-2 rounded-sm bg-alert-500" />owed now</div></div>
+        <div><div className="text-[16px] font-bold text-ink-700">{eur(f.projected)}</div><div className="text-[11px] text-ink-500 flex items-center gap-1"><i className="w-2 h-2 rounded-sm bg-ink-300" />booked ahead</div></div>
+      </div>
+      {prev && (prev.revenue > 0 || prev.expenses > 0) && (
+        <div className="text-[12px] text-ink-500 mt-2.5 pt-2.5 border-t border-ink-50">
+          {prev.label}: in <b className="text-ink-800">{eur(prev.revenue)}</b> · out <b className="text-ink-800">{eur(prev.expenses)}</b> · left <b className="text-ink-800">{eur(prev.revenue - prev.expenses)}</b>
+        </div>
+      )}
+    </section>
   );
 }
 

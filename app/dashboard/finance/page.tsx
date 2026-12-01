@@ -111,6 +111,7 @@ export default async function FinancePage({
       inTotal={fin.revenue.total}
       outTotal={fin.expenses.total}
       expected={forecast.expected}
+      forecast={forecast}
       owed={owed}
       activity={activity}
       income={income}
