@@ -135,7 +135,6 @@ export function Cockpit({
   const headline =
     data.next7Booked === 0 ? "A quiet week ahead" : data.next7Booked >= data.last7Lessons ? "A busy week ahead" : "A lighter week ahead";
 
-  const first = needs[0];
   const lapsed = suggestions.find((s) => s.kind === "client_lapsed") ?? null;
   const jumps: { id: string; label: string; n: number }[] = [
     { id: "needs", label: "Needs you", n: needs.length },
