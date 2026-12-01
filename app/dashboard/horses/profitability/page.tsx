@@ -1,33 +1,23 @@
-// /dashboard/horses/profitability — per-horse P&L for the current month
-// + 2 trailing months. Audit-flagged as the single highest-impact
-// feature for owner stickiness: "this horse generated €450 in lesson
-// revenue and cost €280 in feed/farrier this month."
+// /dashboard/horses/profitability — per-horse P&L (2026-12-01 refresh in
+// the Money look). Same numbers as before: getMonthFinancials().perHorse
+// for the month + the two before it.
 //
 // Owner only — exposes per-horse cost data that staff don't need.
 
 import Link from "next/link";
 import { requirePageRole } from "@/lib/auth/redirects";
 import { getMonthFinancials, type PerHorseFinancial } from "@/services/finance";
-import { PageHeader, HelpHint } from "@/components/ui";
-
-const FMT_EUR = new Intl.NumberFormat(undefined, {
-  style: "currency",
-  currency: "EUR",
-  maximumFractionDigits: 0,
-});
+import { MoneySubHeader, shiftYm, ymLabel, eur0 } from "@/components/finance/money-subheader";
 
 export const dynamic = "force-dynamic";
 
-function priorYearMonth(yearMonth: string, monthsBack: number): string {
-  const [y, m] = yearMonth.split("-").map(Number);
-  const d = new Date(y, m - 1 - monthsBack, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-}
-
 function thisYearMonth(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Vilnius", year: "numeric", month: "2-digit" }).format(new Date()).slice(0, 7);
 }
+const short = (ym: string) => {
+  const [y, m] = ym.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" });
+};
 
 export default async function PerHorseProfitabilityPage({
   searchParams,
@@ -39,201 +29,84 @@ export default async function PerHorseProfitabilityPage({
   const ym = /^\d{4}-\d{2}$/.test(searchParams.period ?? "")
     ? (searchParams.period as string)
     : thisYearMonth();
+  const ym1 = shiftYm(ym, -1);
+  const ym2 = shiftYm(ym, -2);
 
-  // Pull 3 months in parallel so the trend column has real numbers.
   const [thisMonth, prev1, prev2] = await Promise.all([
     getMonthFinancials(ym),
-    getMonthFinancials(priorYearMonth(ym, 1)),
-    getMonthFinancials(priorYearMonth(ym, 2)),
+    getMonthFinancials(ym1),
+    getMonthFinancials(ym2),
   ]);
 
-  // Build a unified row set keyed by horseId — a horse can appear in
-  // any of the 3 months. We zip in priors as additional columns.
-  const byHorse = new Map<string, {
-    name:    string;
-    horseId: string;
-    cur:     PerHorseFinancial | null;
-    p1:      PerHorseFinancial | null;
-    p2:      PerHorseFinancial | null;
-  }>();
-
+  const byHorse = new Map<string, { name: string; horseId: string; cur: PerHorseFinancial | null; p1: PerHorseFinancial | null; p2: PerHorseFinancial | null }>();
   function ingest(rows: PerHorseFinancial[], slot: "cur" | "p1" | "p2") {
     for (const r of rows) {
-      const e = byHorse.get(r.horseId) ?? {
-        name: r.horseName, horseId: r.horseId, cur: null, p1: null, p2: null,
-      };
+      const e = byHorse.get(r.horseId) ?? { name: r.horseName, horseId: r.horseId, cur: null, p1: null, p2: null };
       e.name = r.horseName || e.name;
-      (e as Record<typeof slot, PerHorseFinancial | null>)[slot] = r;
+      e[slot] = r;
       byHorse.set(r.horseId, e);
     }
   }
   ingest(thisMonth.perHorse, "cur");
-  ingest(prev1.perHorse,    "p1");
-  ingest(prev2.perHorse,    "p2");
-
-  const rows = [...byHorse.values()].sort((a, b) =>
-    (b.cur?.net ?? 0) - (a.cur?.net ?? 0),
-  );
+  ingest(prev1.perHorse, "p1");
+  ingest(prev2.perHorse, "p2");
+  const rows = Array.from(byHorse.values()).sort((a, b) => (b.cur?.net ?? 0) - (a.cur?.net ?? 0));
 
   const totals = {
-    revenue:  thisMonth.perHorse.reduce((acc, r) => acc + r.revenue,  0),
-    expenses: thisMonth.perHorse.reduce((acc, r) => acc + r.expenses, 0),
-    net:      thisMonth.perHorse.reduce((acc, r) => acc + r.net,      0),
+    revenue: thisMonth.perHorse.reduce((a, r) => a + r.revenue, 0),
+    expenses: thisMonth.perHorse.reduce((a, r) => a + r.expenses, 0),
+    net: thisMonth.perHorse.reduce((a, r) => a + r.net, 0),
   };
-
-  const monthLabel = (s: string) => {
-    const [y, m] = s.split("-").map(Number);
-    return new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: "short" });
-  };
+  const maxAbs = Math.max(1, ...rows.flatMap((r) => [r.cur?.net, r.p1?.net, r.p2?.net].map((v) => Math.abs(v ?? 0))));
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Per-horse profitability"
-        subtitle="Lesson + boarding revenue earned by each horse, minus expenses tagged to it. Package revenue excluded — it isn't tied to a single horse."
-        actions={
-          <>
-            <HelpHint
-              title="Per-horse profitability"
-              body={
-                <>
-                  <p><strong>Revenue</strong> = lesson payments where the lesson had this horse + boarding charges paid to this horse.</p>
-                  <p><strong>Expenses</strong> = expenses tagged to this horse on the Expenses page (vet, farrier, dental, etc.).</p>
-                  <p><strong>Net</strong> = revenue minus expenses for the month.</p>
-                  <p>Negative net = a horse that's costing more than it earned this month — not a verdict, just a signal. Old horses, retirees, and seasonal lulls all show negative.</p>
-                  <p>Package revenue is excluded — packages aren't tied to a single horse.</p>
-                </>
-              }
-            />
-            <Link
-              href="/dashboard/finance"
-              className="text-[12.5px] text-ink-500 hover:text-ink-900"
-            >
-              ← Finance
-            </Link>
-          </>
-        }
+    <div className="flex flex-col gap-4 md:max-w-3xl md:mx-auto md:w-full pb-24">
+      <MoneySubHeader
+        title="Horse profitability"
+        month={{ label: ymLabel(ym), prevHref: `/dashboard/horses/profitability?period=${ym1}`, nextHref: `/dashboard/horses/profitability?period=${shiftYm(ym, 1)}` }}
+        stats={[
+          { label: "Earned", value: eur0(totals.revenue) },
+          { label: "Cost", value: eur0(totals.expenses) },
+          { label: "Net", value: eur0(totals.net), tone: totals.net < 0 ? "neg" : "pos" },
+        ]}
       />
 
-      {/* Headline KPIs */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <KpiTile label="Revenue (this month)"  value={FMT_EUR.format(totals.revenue)}  tone="ok"     period={thisMonth.label} />
-        <KpiTile label="Expenses (this month)" value={FMT_EUR.format(totals.expenses)} tone="warn"   period={thisMonth.label} />
-        <KpiTile label="Net (this month)"      value={FMT_EUR.format(totals.net)}      tone={totals.net >= 0 ? "ok" : "danger"} period={thisMonth.label} big />
-      </div>
-
       {rows.length === 0 ? (
-        <div className="bg-white rounded-2xl shadow-soft px-6 py-12 text-center">
-          <p className="text-sm font-semibold text-navy-900">No per-horse data yet</p>
-          <p className="text-[12.5px] text-ink-500 mt-1.5">
-            Tag expenses to a specific horse and ensure lessons have a horse assigned to populate this view.
-          </p>
+        <div className="bg-white rounded-2xl border border-ink-100 p-5 text-[14px] text-ink-600">
+          Nothing yet. Lessons need a horse, and expenses need to be tagged to a horse, for this to fill in.
         </div>
       ) : (
-        <section className="bg-white rounded-2xl shadow-soft overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-[10px] uppercase tracking-[0.14em] text-ink-500 border-b border-ink-100 bg-surface/40">
-                  <th className="px-4 py-2.5 font-semibold">Horse</th>
-                  <th className="px-4 py-2.5 font-semibold text-right">{monthLabel(priorYearMonth(ym, 2))} net</th>
-                  <th className="px-4 py-2.5 font-semibold text-right">{monthLabel(priorYearMonth(ym, 1))} net</th>
-                  <th className="px-4 py-2.5 font-semibold text-right">Revenue</th>
-                  <th className="px-4 py-2.5 font-semibold text-right">Expenses</th>
-                  <th className="px-4 py-2.5 font-semibold text-right">Net (this month)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.horseId} className="border-b border-ink-100 last:border-0 hover:bg-surface/40 transition-colors">
-                    <td className="px-4 py-3">
-                      <Link
-                        href={`/dashboard/horses/${r.horseId}`}
-                        className="font-medium text-navy-900 hover:text-brand-700"
-                      >
-                        {r.name}
-                      </Link>
-                    </td>
-                    <NetCell value={r.p2?.net ?? null} />
-                    <NetCell value={r.p1?.net ?? null} />
-                    <td className="px-4 py-3 text-right tabular-nums text-emerald-700">
-                      {r.cur ? FMT_EUR.format(r.cur.revenue) : <span className="text-ink-300">—</span>}
-                    </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-rose-700">
-                      {r.cur ? FMT_EUR.format(r.cur.expenses) : <span className="text-ink-300">—</span>}
-                    </td>
-                    <td className={`px-4 py-3 text-right tabular-nums font-semibold ${
-                      (r.cur?.net ?? 0) >= 0 ? "text-emerald-800" : "text-rose-800"
-                    }`}>
-                      {r.cur ? FMT_EUR.format(r.cur.net) : <span className="text-ink-300 font-normal">—</span>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr className="bg-surface/60 border-t-2 border-ink-200">
-                  <td className="px-4 py-3 font-semibold text-navy-900">Total</td>
-                  <td className="px-4 py-3 text-right tabular-nums text-ink-500">{FMT_EUR.format(prev2.perHorse.reduce((a, r) => a + r.net, 0))}</td>
-                  <td className="px-4 py-3 text-right tabular-nums text-ink-500">{FMT_EUR.format(prev1.perHorse.reduce((a, r) => a + r.net, 0))}</td>
-                  <td className="px-4 py-3 text-right tabular-nums text-emerald-800 font-semibold">{FMT_EUR.format(totals.revenue)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums text-rose-800 font-semibold">{FMT_EUR.format(totals.expenses)}</td>
-                  <td className={`px-4 py-3 text-right tabular-nums font-bold text-base ${
-                    totals.net >= 0 ? "text-emerald-900" : "text-rose-900"
-                  }`}>
-                    {FMT_EUR.format(totals.net)}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
+        <section className="bg-white rounded-2xl border border-ink-100 overflow-hidden">
+          <div className="flex items-baseline justify-between px-4 pt-3 pb-1.5">
+            <div className="text-[11px] font-bold tracking-wider text-ink-400">PER HORSE</div>
+            <div className="text-[11px] text-ink-400">{short(ym2)} · {short(ym1)} · {short(ym)}</div>
           </div>
+          {rows.map((r) => {
+            const net = r.cur?.net ?? 0;
+            return (
+              <Link key={r.horseId} href={`/dashboard/horses/${r.horseId}?tab=money`} className="flex items-center gap-3 px-4 py-3 border-t border-ink-50 hover:bg-ink-50/50">
+                <div className="flex-1 min-w-0">
+                  <div className="text-[14.5px] font-semibold text-ink-900 truncate">{r.name}</div>
+                  <div className="text-[12px] text-ink-500">
+                    earned {eur0(r.cur?.revenue ?? 0)} · cost {eur0(r.cur?.expenses ?? 0)}
+                  </div>
+                </div>
+                <div className="flex items-end gap-[3px] h-8 shrink-0" aria-hidden>
+                  {[r.p2?.net, r.p1?.net, r.cur?.net].map((v, i) => (
+                    <span key={i} className={`w-2 rounded-sm ${(v ?? 0) < 0 ? "bg-alert-400" : i === 2 ? "bg-brand-600" : "bg-brand-300"}`}
+                      style={{ height: `${Math.max(2, (Math.abs(v ?? 0) / maxAbs) * 32)}px` }} />
+                  ))}
+                </div>
+                <div className={`w-20 text-right text-[16px] font-bold tabular-nums ${net < 0 ? "text-alert-700" : "text-brand-800"}`}>{eur0(net)}</div>
+              </Link>
+            );
+          })}
         </section>
       )}
 
-      <p className="text-[11.5px] text-ink-500 max-w-2xl leading-relaxed">
-        <strong>How this is calculated:</strong> Revenue = lesson payments where the lesson had this horse + boarding charges paid to this horse. Expenses = expenses tagged to this horse on the Expenses page. Package revenue is excluded because packages aren't tied to a single horse. Negative net = a horse that's costing more than it's earning this month — a useful signal, not a verdict.
+      <p className="text-[12px] text-ink-500 px-1 leading-relaxed">
+        Earned = lesson payments with this horse + its boarding paid. Cost = expenses tagged to this horse. Packages aren&apos;t counted here because they aren&apos;t tied to one horse. A negative month is a signal, not a verdict.
       </p>
-    </div>
-  );
-}
-
-function NetCell({ value }: { value: number | null }) {
-  if (value == null) {
-    return <td className="px-4 py-3 text-right text-ink-300 tabular-nums">—</td>;
-  }
-  const tone = value >= 0 ? "text-ink-700" : "text-rose-600";
-  return (
-    <td className={`px-4 py-3 text-right tabular-nums ${tone}`}>
-      {FMT_EUR.format(value)}
-    </td>
-  );
-}
-
-function KpiTile({
-  label,
-  value,
-  tone,
-  period,
-  big,
-}: {
-  label: string;
-  value: string;
-  tone: "ok" | "warn" | "danger";
-  period: string;
-  big?: boolean;
-}) {
-  const valueClass =
-    tone === "warn"   ? "text-amber-700"   :
-    tone === "ok"     ? "text-emerald-800" :
-                        "text-rose-800";
-  return (
-    <div className={`bg-white rounded-2xl shadow-soft p-5 ${big ? "ring-1 ring-emerald-200" : ""}`}>
-      <p className="text-[10px] uppercase tracking-[0.14em] font-semibold text-ink-500">
-        {label}
-      </p>
-      <p className={`font-display ${big ? "text-4xl" : "text-3xl"} tabular-nums mt-1.5 ${valueClass}`}>
-        {value}
-      </p>
-      <p className="text-[11.5px] text-ink-500 mt-1">{period}</p>
     </div>
   );
 }

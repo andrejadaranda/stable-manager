@@ -6,6 +6,7 @@ import { InvoiceBulkList } from "@/components/finance/invoice-bulk-list";
 import { InvoiceRequestsSection } from "@/components/finance/invoice-requests-section";
 import { listPendingInvoiceRequests } from "@/services/invoiceRequests";
 import Link from "next/link";
+import { MoneySubHeader } from "@/components/finance/money-subheader";
 
 export const dynamic = "force-dynamic";
 
@@ -32,15 +33,15 @@ export default async function InvoicesPage({
   const ready = isIssuerReady(issuer);
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex items-end justify-between gap-3 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink-900">Invoices</h1>
-          <p className="text-sm text-ink-500 mt-1">
-            Bulk generation from completed, unpaid, uninvoiced lessons.
-          </p>
-        </div>
-      </header>
+    <div className="flex flex-col gap-4 md:max-w-3xl md:mx-auto md:w-full pb-24">
+      <MoneySubHeader
+        title="Invoices"
+        subtitle="Make invoices for delivered, unpaid lessons — one per client."
+        stats={[
+          { label: "Invoices", value: String(invoices.length) },
+          { label: "Requests waiting", value: String(pendingRequests.length) },
+        ]}
+      />
 
       <InvoiceRequestsSection requests={pendingRequests} />
 
@@ -60,10 +61,10 @@ export default async function InvoicesPage({
 
       <BulkInvoicePanel period={period} disabled={!ready} />
 
-      <section className="bg-white rounded-2xl shadow-soft p-5">
-        <h2 className="text-sm font-semibold text-navy-900 mb-3">
-          Recent invoices · {invoices.length}
-        </h2>
+      <section className="bg-white rounded-2xl border border-ink-100 p-4">
+        <div className="text-[11px] font-bold tracking-wider text-ink-400 mb-3">
+          RECENT INVOICES · {invoices.length}
+        </div>
         <InvoiceBulkList invoices={invoices} />
       </section>
     </div>

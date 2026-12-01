@@ -18,6 +18,7 @@ import { ForecastStrip } from "@/components/finance/forecast-strip";
 import { MonthInsight } from "@/components/finance/month-insight";
 import { MoneyHub } from "@/components/finance/money-hub";
 import { CreatePaymentPanel } from "@/components/payments/create-payment-form";
+import { MoneySubHeader, shiftYm, ymLabel, eur0 } from "@/components/finance/money-subheader";
 
 export const dynamic = "force-dynamic";
 
@@ -61,8 +62,17 @@ export default async function FinancePage({
       getMonthInsight(period),
     ]);
     return (
-      <div className="flex flex-col gap-6">
-        <a href={`/dashboard/finance?period=${period}`} className="text-sm text-brand-700 font-semibold">‹ Back to Money</a>
+      <div className="flex flex-col gap-5 pb-24">
+        <MoneySubHeader
+          title="Full breakdown"
+          back={`/dashboard/finance?period=${period}`}
+          month={{ label: ymLabel(period), prevHref: `/dashboard/finance?detailed=1&period=${shiftYm(period, -1)}`, nextHref: `/dashboard/finance?detailed=1&period=${shiftYm(period, 1)}` }}
+          stats={[
+            { label: "In", value: eur0(data.revenue.total) },
+            { label: "Out", value: eur0(data.expenses.total) },
+            { label: "Left", value: eur0(data.net), tone: data.net < 0 ? "neg" : "pos" },
+          ]}
+        />
         <ForecastStrip forecast={forecast} breakdown={forecastItems} />
         <MonthInsight insight={insight} />
         <FinanceShell data={data} trend={trend} />
