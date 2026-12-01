@@ -23,8 +23,8 @@ import { getHealthSummary, listHealthRecords } from "@/services/horseHealth";
 import { HorseHeader } from "@/components/horses/horse-header";
 import { NextLessons, TrainingLog } from "@/components/horses/training-log";
 import { LogSessionPanel } from "@/components/sessions/log-session-panel";
-import { OverviewTab } from "@/components/horses/OverviewTab";
-import { HealthTab } from "@/components/horses/HealthTab";
+import { CareTab } from "@/components/horses/care-tab";
+import { HorseCareSection } from "@/components/horses/HorseCareSection";
 import { GuestContributorsPanel } from "@/components/horses/GuestContributorsPanel";
 import { listGuestContributorTokens } from "@/services/guestContributors";
 import { BoardingTab } from "@/components/horses/BoardingTab";
@@ -32,6 +32,9 @@ import { getCareVisitsForHorse } from "@/services/farrierVisits";
 import { getHorseOutstanding } from "@/services/horseBalance";
 import { HorseOutstandingCard } from "@/components/horses/HorseOutstandingCard";
 import { WorkGoalCard } from "@/components/horses/work-goal-card";
+import { CarePlan } from "@/components/horses/care-plan";
+import { getCareDefaults } from "@/services/careSettings";
+import { buildCarePlan, sanitizeIntervals, sanitizeManual } from "@/lib/care/plan";
 import { listChargesForHorse } from "@/services/boarding";
 import { listBoardingRates } from "@/services/boardingRates";
 import { listChargesForHorse as listMiscChargesForHorse } from "@/services/clientCharges";
@@ -44,12 +47,12 @@ type SearchParams = { tab?: string };
 
 // 2026-12-01: Work · Care · Money · Info. Old tab names still resolve
 // (links in emails, reminders, bookmarks).
-type Tab = "work" | "care" | "money" | "info";
+type Tab = "work" | "care" | "money";
 const TAB_ALIAS: Record<string, Tab> = {
   work: "work", sessions: "work", goals: "work",
   care: "care", health: "care",
   money: "money", boarding: "money",
-  info: "info", overview: "info", media: "info",
+  info: "work", overview: "work", media: "work",
 };
 
 // RFC-4122 UUID regex. We validate before touching the DB so a stray URL like
@@ -85,15 +88,11 @@ export default async function HorseDetailPage({
   // Farrier/vet visits feed the Health tab (single source of truth).
   const careVisits = await getCareVisitsForHorse(params.id).catch(() => []);
   // "Used in stable lessons" — boarders opt in, stable horses opt out.
-  const flags = (await getHorse(params.id).catch(() => null)) as unknown as { exclude_from_lessons?: boolean; available_for_lessons?: boolean } | null;
+  const flags = (await getHorse(params.id).catch(() => null)) as unknown as { exclude_from_lessons?: boolean; available_for_lessons?: boolean; care_overrides?: unknown; care_next?: unknown } | null;
   const inLessons = horse.owner_client_id ? !!flags?.available_for_lessons : !flags?.exclude_from_lessons;
 
   let tabContent: React.ReactNode = null;
-  if (tab === "info") {
-    // Identity-first: the heavy activity charts live on the Sessions tab
-    // ("Training load"), so Overview needs no extra queries here.
-    tabContent = <OverviewTab horse={horse} />;
-  } else if (tab === "work") {
+  if (tab === "work") {
     const [sessions, clients, rawHorse] = await Promise.all([
       listSessions({ horseId: params.id, limit: 100 }),
       listClients({ activeOnly: true }),
@@ -141,6 +140,9 @@ export default async function HorseDetailPage({
     tabContent = (
       <div className="flex flex-col gap-4">
       {outstanding.total_cents > 0 && <HorseOutstandingCard outstanding={outstanding} />}
+      {careVisits.length > 0 && (
+        <HorseCareSection visits={careVisits} horseId={params.id} editable={canManageCare} stableOwned={!horse.owner_client_id} />
+      )}
       <BoardingTab
         horseId={params.id}
         horseName={horse.name}
@@ -161,15 +163,27 @@ export default async function HorseDetailPage({
     );
   } else if (tab === "care") {
     const canManageGuests = session.role === "owner" || session.role === "employee";
-    const [summary, records, guestTokens] = await Promise.all([
+    const [summary, records, guestTokens, careDefaults] = await Promise.all([
       getHealthSummary(params.id),
       listHealthRecords(params.id),
       canManageGuests ? listGuestContributorTokens(params.id).catch(() => []) : Promise.resolve([]),
+      getCareDefaults().catch(() => ({})),
     ]);
+    const todayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Vilnius", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const dk = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Vilnius", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
+    const planRows = buildCarePlan({
+      today: todayKey,
+      records: records.map((r) => ({ kind: r.kind, title: r.title, occurred_on: r.occurred_on, next_due_on: r.next_due_on })),
+      visits: careVisits.map((v) => ({ kind: v.kind, date: dk(v.starts_at), next_due_on: v.next_due_on ?? null })),
+      defaults: careDefaults,
+      overrides: sanitizeIntervals(flags?.care_overrides),
+      manual: sanitizeManual(flags?.care_next),
+    });
     const appOrigin = process.env.NEXT_PUBLIC_SITE_URL ?? "https://app.longrein.eu";
     tabContent = (
       <div className="flex flex-col gap-4">
-        <HealthTab horseId={params.id} summary={summary} records={records} careVisits={careVisits} careEditable={canManageCare} stableOwned={!horse.owner_client_id} />
+        <CareTab horseId={params.id} summary={summary} records={records} visits={careVisits}
+          carePlan={<CarePlan horseId={params.id} rows={planRows} defaults={careDefaults} today={todayKey} editable={canManageCare} />} />
         {canManageGuests && (
           <details className="bg-white rounded-2xl border border-ink-100 px-4 py-3">
             <summary className="cursor-pointer text-[13px] font-semibold text-ink-700">Share a link with the farrier or vet</summary>

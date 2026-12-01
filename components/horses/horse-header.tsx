@@ -12,7 +12,6 @@ const TABS: Array<{ key: string; label: string }> = [
   { key: "work", label: "Work" },
   { key: "care", label: "Care" },
   { key: "money", label: "Money" },
-  { key: "info", label: "Info" },
 ];
 const SEX: Record<string, string> = { mare: "mare", gelding: "gelding", stallion: "stallion", colt: "colt", filly: "filly" };
 
@@ -30,8 +29,17 @@ export function HorseHeader({
   const age = horse.date_of_birth
     ? Math.floor((Date.now() - new Date(horse.date_of_birth).getTime()) / (365.25 * 86400000))
     : null;
-  const meta = [horse.breed, age != null && age >= 0 ? `${age} yrs` : null, horse.sex ? SEX[horse.sex] ?? horse.sex : null]
+  const hx = horse as HorseProfileSummary & {
+    color?: string | null; height_cm?: number | null; microchip_id?: string | null; passport_no?: string | null;
+    sire_name?: string | null; dam_name?: string | null; fei_id?: string | null; discipline?: string | null; unique_number?: string | null;
+  };
+  const meta = [horse.breed, age != null && age >= 0 ? `${age} yrs` : null, horse.sex ? SEX[horse.sex] ?? horse.sex : null,
+    hx.height_cm ? `${hx.height_cm} cm` : null, hx.color, hx.discipline]
     .filter(Boolean).join(" · ");
+  const papers: Array<[string, string]> = ([
+    ["Chip", hx.microchip_id], ["Passport", hx.passport_no], ["FEI", hx.fei_id],
+    ["Sire", hx.sire_name], ["Dam", hx.dam_name], ["Stable no.", hx.unique_number],
+  ] as Array<[string, string | null | undefined]>).filter(([, v]) => v && String(v).trim()) as Array<[string, string]>;
   const initials = horse.name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
   const boarder = !!horse.owner_client_id;
 
@@ -47,12 +55,25 @@ export function HorseHeader({
         )}
         <div className="flex-1 min-w-0">
           <h1 className="font-serif text-[26px] font-semibold leading-tight truncate">{horse.name}</h1>
-          {meta && <div className="text-[12.5px] text-brand-200 truncate">{meta}</div>}
+          {meta && <div className="text-[12.5px] text-brand-200">{meta}</div>}
         </div>
         <div className="shrink-0 [&_button]:!rounded-xl [&_button]:!border-white/30 [&_button]:!bg-white/10 [&_button]:!text-white [&_button]:!h-9">
           <EditHorseButton horse={horseAsHorseRow(horse)} />
         </div>
       </div>
+
+      {(papers.length > 0 || horse.notes) && (
+        <details className="mt-2 group">
+          <summary className="list-none cursor-pointer text-[12px] text-brand-200 hover:text-white select-none">
+            <span className="inline-block transition-transform group-open:rotate-90 mr-1">›</span>
+            Papers &amp; notes
+          </summary>
+          <div className="mt-1.5 text-[12px] text-brand-100 leading-relaxed">
+            {papers.length > 0 && <div>{papers.map(([k, v]) => `${k} ${v}`).join(" · ")}</div>}
+            {horse.notes && <div className="mt-1 whitespace-pre-wrap text-brand-200">{horse.notes}</div>}
+          </div>
+        </details>
+      )}
 
       <div className="flex flex-wrap gap-1.5 mt-2.5">
         {!horse.active && <span className="text-[11.5px] font-semibold px-2 py-0.5 rounded-full bg-white/15">Inactive</span>}

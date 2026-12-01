@@ -11,7 +11,6 @@ import type { HorseCareVisit } from "@/services/farrierVisits.pure";
 import { AddHealthRecordButton } from "./AddHealthRecordForm";
 import { ResolveInjuryButton, DeleteHealthRecordButton } from "./HealthRecordActions";
 import { HorseCareSection } from "./HorseCareSection";
-import { CarePlan } from "./care-plan";
 
 const KIND_LABEL = {
   vaccination: "Vaccinations",
@@ -46,7 +45,10 @@ export function HealthTab({
   careVisits = [],
   careEditable = false,
   stableOwned = false,
+  carePlan,
 }: {
+  /** The interactive care plan card (built by the page). */
+  carePlan?: React.ReactNode;
   /** Stable's own horse — farrier/vet costs are the stable's expense. */
   stableOwned?: boolean;
   horseId: string;
@@ -71,7 +73,7 @@ export function HealthTab({
       {/* Vaccinations stays from the manual health log. Farrier & vet are
           driven by the scheduled-visit system below (cost + paid + notes),
           so we no longer show the empty "No record yet" farrier/vet cards. */}
-      <CarePlan records={records} visits={careVisits} />
+      {carePlan}
 
       <HorseCareSection visits={careVisits} horseId={horseId} editable={careEditable} stableOwned={stableOwned} />
 

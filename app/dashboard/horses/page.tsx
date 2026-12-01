@@ -9,14 +9,17 @@ import { getHorseBoard } from "@/services/horseBoard";
 import { HorsesBoard } from "@/components/horses/horses-board";
 import { CreateHorsePanel } from "@/components/horses/create-horse-form";
 import { LogSessionPanel } from "@/components/sessions/log-session-panel";
+import { CareSettingsButton } from "@/components/horses/care-settings-button";
+import { getCareDefaults } from "@/services/careSettings";
 
 export const dynamic = "force-dynamic";
 
 export default async function HorsesPage() {
   const session = await requirePageRole("owner", "employee");
 
-  const [board, clients] = await Promise.all([
+  const [board, clients, careDefaults] = await Promise.all([
     getHorseBoard(),
+    getCareDefaults().catch(() => ({})),
     listClients({ activeOnly: true }).catch(() => [] as Array<{ id: string; full_name: string }>),
   ]);
   const clientOptions = clients.map((c) => ({ id: c.id, full_name: c.full_name }));
@@ -28,6 +31,7 @@ export default async function HorsesPage() {
       actions={
         <>
           <LogSessionPanel horses={horseOptions} clients={clientOptions} />
+          {session.role === "owner" && <CareSettingsButton defaults={careDefaults} />}
           {session.role === "owner" && (
             <Link href="/dashboard/horses/profitability"
               className="hidden md:inline-flex h-10 px-3.5 items-center rounded-xl text-sm font-medium text-white bg-white/10 hover:bg-white/20">

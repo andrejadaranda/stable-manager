@@ -4,6 +4,7 @@
 
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getSession, requireRole } from "@/lib/auth/session";
+import { buildCarePlan, sanitizeIntervals, sanitizeManual, type CareVisitIn, type CareRecordIn } from "@/lib/care/plan";
 
 export type DayMark = "L" | "T" | "LT" | "R" | "";
 
@@ -57,10 +58,6 @@ function whenLabel(inDays: number, key: string): string {
   return short(key) + (key.slice(0, 4) !== new Date().toISOString().slice(0, 4) ? ` ${key.slice(0, 4)}` : "");
 }
 
-const KIND_LABEL: Record<string, string> = {
-  farrier: "Farrier", vet: "Vet", vaccination: "Vaccination", deworming: "Deworming",
-  injury: "Injury check", other: "Care", dentist: "Dentist", physio: "Physio",
-};
 
 export async function getHorseBoard(): Promise<HorseBoard> {
   const session = await getSession();
@@ -74,17 +71,19 @@ export async function getHorseBoard(): Promise<HorseBoard> {
   const fromISO = new Date(Date.parse(`${shift(today, -30)}T00:00:00Z`) - 86400000).toISOString();
   const toISO = new Date(Date.parse(`${shift(monday, 7)}T00:00:00Z`) + 86400000).toISOString();
 
-  const [horsesRes, lessonsRes, sessionsRes, healthRes, visitsRes] = await Promise.all([
+  const [horsesRes, lessonsRes, sessionsRes, healthRes, visitsRes, stableRes] = await Promise.all([
     supabase.from("horses").select("*, owner:clients!horses_owner_client_id_fkey(full_name)").order("name"),
     supabase.from("lessons").select("horse_id, starts_at, status")
       .gte("starts_at", fromISO).lt("starts_at", toISO).in("status", ["scheduled", "completed"]),
     supabase.from("sessions").select("horse_id, started_at, lesson_id")
       .gte("started_at", fromISO).lt("started_at", toISO).is("lesson_id", null),
     supabase.from("horse_health_records").select("horse_id, kind, title, occurred_on, next_due_on"),
-    supabase.from("farrier_visits").select("kind, starts_at, farrier_visit_horses(horse_id)")
-      .gte("starts_at", new Date().toISOString()).lt("starts_at", new Date(Date.now() + 21 * 86400000).toISOString())
+    supabase.from("farrier_visits").select("kind, starts_at, next_due_on, farrier_visit_horses(horse_id)")
+      .gte("starts_at", new Date(Date.now() - 800 * 86400000).toISOString()).lt("starts_at", new Date(Date.now() + 60 * 86400000).toISOString())
       .order("starts_at"),
+    supabase.from("stables").select("care_defaults").eq("id", session.stableId).maybeSingle(),
   ]);
+  const careDefaults = sanitizeIntervals((stableRes.data as { care_defaults?: unknown } | null)?.care_defaults ?? {});
   if (horsesRes.error) throw horsesRes.error;
 
   // Work per horse per day.
@@ -101,33 +100,42 @@ export async function getHorseBoard(): Promise<HorseBoard> {
     const set = sessionDays.get(s.horse_id) ?? new Set<string>(); set.add(keyOf(s.started_at)); sessionDays.set(s.horse_id, set);
   }
 
-  // Care due: latest record per horse + care type; its next_due_on.
-  type Rec = { horse_id: string; kind: string; title: string | null; occurred_on: string | null; next_due_on: string | null };
-  const latest = new Map<string, Rec>();
-  for (const r of (healthRes.data ?? []) as Rec[]) {
-    const t = (r.title ?? "").split("—")[0].trim().toLowerCase();
-    const typeKey = r.kind === "vet" && /dent/.test(t) ? "dentist" : r.kind === "vet" && /physio|osteo/.test(t) ? "physio" : r.kind;
-    const k = `${r.horse_id}|${typeKey}`;
-    const prev = latest.get(k);
-    if (!prev || (r.occurred_on ?? "") > (prev.occurred_on ?? "")) latest.set(k, { ...r, kind: typeKey });
+  // Care: per horse, the shared care-plan maths (records + visits +
+  // stable default intervals + this horse's overrides / hand-set dates).
+  const recByHorse = new Map<string, CareRecordIn[]>();
+  for (const r of (healthRes.data ?? []) as Array<CareRecordIn & { horse_id: string }>) {
+    const a = recByHorse.get(r.horse_id) ?? []; a.push(r); recByHorse.set(r.horse_id, a);
+  }
+  const visByHorse = new Map<string, CareVisitIn[]>();
+  for (const v of (visitsRes.data ?? []) as Array<{ kind: string; starts_at: string; next_due_on: string | null; farrier_visit_horses: Array<{ horse_id: string }> }>) {
+    const d = keyOf(v.starts_at);
+    for (const fh of v.farrier_visit_horses ?? []) {
+      const a = visByHorse.get(fh.horse_id) ?? []; a.push({ kind: v.kind, date: d, next_due_on: v.next_due_on }); visByHorse.set(fh.horse_id, a);
+    }
   }
   const dueByHorse = new Map<string, { label: string; due: string; inDays: number }>();
-  const dueRows: Array<{ horse_id: string; label: string; due: string; inDays: number }> = [];
-  for (const r of Array.from(latest.values())) {
-    if (!r.next_due_on) continue;
-    const inDays = diffDays(r.next_due_on, today);
-    const label = KIND_LABEL[r.kind] ?? "Care";
-    dueRows.push({ horse_id: r.horse_id, label, due: r.next_due_on, inDays });
-    const cur = dueByHorse.get(r.horse_id);
-    if (!cur || r.next_due_on < cur.due) dueByHorse.set(r.horse_id, { label, due: r.next_due_on, inDays });
-  }
-
-  // Next booked care visit per horse.
   const bookedByHorse = new Map<string, { label: string; when: string }>();
-  for (const v of (visitsRes.data ?? []) as Array<{ kind: string; starts_at: string; farrier_visit_horses: Array<{ horse_id: string }> }>) {
-    const k = keyOf(v.starts_at);
-    for (const fh of v.farrier_visit_horses ?? []) {
-      if (!bookedByHorse.has(fh.horse_id)) bookedByHorse.set(fh.horse_id, { label: KIND_LABEL[v.kind] ?? "Care", when: whenLabel(diffDays(k, today), k) });
+  const dueRows: Array<{ horse_id: string; label: string; due: string; inDays: number }> = [];
+  for (const h of (horsesRes.data ?? []) as any[]) {
+    const plan = buildCarePlan({
+      today,
+      records: recByHorse.get(h.id) ?? [],
+      visits: visByHorse.get(h.id) ?? [],
+      defaults: careDefaults,
+      overrides: sanitizeIntervals(h.care_overrides),
+      manual: sanitizeManual(h.care_next),
+    });
+    for (const row of plan) {
+      if (row.booked) {
+        const cur = bookedByHorse.get(h.id);
+        if (!cur) bookedByHorse.set(h.id, { label: row.label, when: whenLabel(diffDays(row.booked, today), row.booked) });
+        continue; // booked = handled, not "due"
+      }
+      if (!row.next) continue;
+      const inDays = diffDays(row.next, today);
+      dueRows.push({ horse_id: h.id, label: row.label, due: row.next, inDays });
+      const cur = dueByHorse.get(h.id);
+      if (!cur || row.next < cur.due) dueByHorse.set(h.id, { label: row.label, due: row.next, inDays });
     }
   }
 
