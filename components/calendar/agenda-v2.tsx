@@ -6,8 +6,8 @@
 // with one-tap actions (Done · SMS · Move · Repeat · Cancel).
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState, useTransition, type TouchEvent as RTouchEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { fmtTime } from "@/lib/utils/dates";
 import type { CalendarLesson } from "@/services/lessons";
 import type { CalendarFarrierVisit } from "@/services/farrierVisits.pure";
@@ -105,7 +105,37 @@ export function AgendaV2({
   onNewEvent: () => void;
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<"day" | "week">("day");
+  const search = useSearchParams();
+  const [tab, setTab] = useState<"day" | "week">(search?.get("mtab") === "week" ? "week" : "day");
+  const wk = tab === "week" ? "&mtab=week" : "";
+  const basePath = prevHref.split("?")[0];
+  const shiftKey = (k: string, d: number) =>
+    new Date(Date.parse(`${k}T12:00:00Z`) + d * 86400000).toISOString().slice(0, 10);
+
+  // Swipe: right → earlier, left → later. Day tab moves a day, Week tab a week.
+  const [touch, setTouch] = useState<{ x: number; y: number } | null>(null);
+  const [nudge, setNudge] = useState(0);
+  function go(dir: -1 | 1) {
+    if (tab === "week") { router.push(`${dir < 0 ? prevHref : nextHref}&mtab=week`); return; }
+    const i = weekKeys.indexOf(dayKey);
+    const j = i + dir;
+    if (j >= 0 && j < weekKeys.length) onSelectDay(weekKeys[j]);
+    else router.push(`${basePath}?view=day&date=${shiftKey(dayKey, dir)}`);
+  }
+  const swipe = {
+    onTouchStart: (e: RTouchEvent) => setTouch({ x: e.touches[0].clientX, y: e.touches[0].clientY }),
+    onTouchMove: (e: RTouchEvent) => {
+      if (!touch) return;
+      const dx = e.touches[0].clientX - touch.x, dy = e.touches[0].clientY - touch.y;
+      if (Math.abs(dx) > Math.abs(dy) * 1.5) setNudge(Math.max(-40, Math.min(40, dx / 3)));
+    },
+    onTouchEnd: (e: RTouchEvent) => {
+      const t = touch; setTouch(null); setNudge(0);
+      if (!t) return;
+      const dx = e.changedTouches[0].clientX - t.x, dy = e.changedTouches[0].clientY - t.y;
+      if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8) go(dx > 0 ? -1 : 1);
+    },
+  };
   const [filter, setFilter] = useState<Filter>("all");
   const [sheet, setSheet] = useState<CalendarLesson | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -238,10 +268,10 @@ export function AgendaV2({
       {/* HEADER */}
       <div className="bg-brand-700 text-white px-3.5 pt-3 pb-2.5 rounded-b-[22px]">
         <div className="flex items-center gap-2">
-          <Link href={prevHref} aria-label="Previous week" className="w-8 h-8 rounded-lg border border-white/25 inline-flex items-center justify-center">‹</Link>
+          <Link href={`${prevHref}${wk}`} aria-label="Previous week" className="w-8 h-8 rounded-lg border border-white/25 inline-flex items-center justify-center">‹</Link>
           <Link href={monthHref} className="flex-1 min-w-0 font-serif font-semibold text-[21px] truncate">{monthLabel}</Link>
-          <Link href={nextHref} aria-label="Next week" className="w-8 h-8 rounded-lg border border-white/25 inline-flex items-center justify-center">›</Link>
-          <Link href={todayHref} className="h-8 px-3 rounded-lg border border-white/25 text-[12.5px] font-semibold inline-flex items-center">Today</Link>
+          <Link href={`${nextHref}${wk}`} aria-label="Next week" className="w-8 h-8 rounded-lg border border-white/25 inline-flex items-center justify-center">›</Link>
+          <Link href={`${todayHref}${wk}`} className="h-8 px-3 rounded-lg border border-white/25 text-[12.5px] font-semibold inline-flex items-center">Today</Link>
         </div>
         <div role="tablist" className="flex bg-white/10 rounded-[10px] p-[3px] mt-2.5">
           {(["day", "week"] as const).map((k) => (
@@ -281,8 +311,9 @@ export function AgendaV2({
         ))}
       </div>
 
+      <div {...swipe} style={{ transform: nudge ? `translateX(${nudge}px)` : undefined, transition: touch ? "none" : "transform .2s" }}>
       {tab === "day" ? (
-        <div className="px-3.5 pb-28">
+        <div className="px-3.5 pb-28 min-h-[60vh]">
           <div className="text-[12.5px] text-ink-500 pt-2 pb-1">
             <strong className="text-ink-900">{dayTitle}</strong>
             {" · "}{day.lessons ? `${day.lessons} lesson${day.lessons === 1 ? "" : "s"}` : "no lessons"}
@@ -377,19 +408,28 @@ export function AgendaV2({
         </div>
       ) : (
         /* WEEK LIST */
-        <div className="px-3.5 pb-28 pt-1 flex flex-col gap-2">
+        <div className="px-3.5 pb-28 pt-1 flex flex-col gap-2.5 min-h-[60vh]">
           {weekKeys.map((k, i) => {
             const ls = (byDay.get(k) ?? []).filter((l) => filter !== "unpaid" || classify(l).tone === "due")
               .slice().sort((a, b) => +new Date(a.starts_at) - +new Date(b.starts_at));
             const care = filter === "all" || filter === "care" ? farrierByDay.get(k) ?? [] : [];
             return (
-              <div key={k} className={`bg-white rounded-2xl border ${k === todayKey ? "border-brand-200" : "border-ink-100"} overflow-hidden`}>
-                <button type="button" onClick={() => { onSelectDay(k); setTab("day"); }} className="w-full flex items-center justify-between px-3.5 py-2.5">
-                  <span className="text-[13.5px] font-bold text-ink-900">
-                    {days[i].toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short" })}
-                    {k === todayKey && <span className="ml-1.5 text-[11px] font-bold text-brand-600">TODAY</span>}
+              <div key={k} className={`bg-white rounded-2xl border ${k === todayKey ? "border-brand-600" : "border-ink-100"} overflow-hidden`}>
+                <button type="button" onClick={() => { onSelectDay(k); setTab("day"); }}
+                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 ${k === todayKey ? "bg-brand-700 text-white" : ls.length ? "bg-brand-50" : ""}`}>
+                  <span className={`w-1.5 self-stretch rounded-full ${k === todayKey ? "bg-saddle-400" : ls.length ? "bg-brand-600" : "bg-ink-200"}`} />
+                  <span className="flex-1 min-w-0 text-left flex items-baseline gap-2">
+                    <span className={`text-[12px] font-bold uppercase tracking-wider ${k === todayKey ? "text-saddle-300" : "text-saddle-600"}`}>
+                      {days[i].toLocaleDateString("en-GB", { weekday: "long" })}
+                    </span>
+                    <span className={`text-[15px] font-bold ${k === todayKey ? "text-white" : "text-ink-900"}`}>
+                      {days[i].toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                    </span>
+                    {k === todayKey && <span className="text-[10.5px] font-bold bg-white/15 rounded-full px-2 py-0.5">TODAY</span>}
                   </span>
-                  <span className="text-[12px] text-ink-500">{ls.length ? `${ls.length} ›` : "free ›"}</span>
+                  <span className={`text-[12px] font-semibold ${k === todayKey ? "text-brand-100" : "text-ink-500"}`}>
+                    {ls.length ? `${ls.length} lesson${ls.length === 1 ? "" : "s"} ›` : "free ›"}
+                  </span>
                 </button>
                 {(filter === "all" || filter === "lessons" || filter === "unpaid") && ls.map((l) => {
                   const c = classify(l);
@@ -415,6 +455,8 @@ export function AgendaV2({
           })}
         </div>
       )}
+
+      </div>
 
       {/* FAB + menu */}
       {editable && (

@@ -91,6 +91,14 @@ export function HorseProfileHero({ horse }: { horse: HorseProfileSummary }) {
             weekCount={horse.week.lesson_count}
             weeklyLimit={horse.weekly_lesson_limit}
           />
+          {horse.owner_client_id && (
+            <Link
+              href={`/dashboard/horses/${horse.id}?tab=boarding`}
+              className={`inline-flex items-center gap-1.5 text-[11.5px] font-medium px-2.5 py-1 rounded-full ${horse.available_for_lessons ? "bg-brand-50 text-brand-700" : "bg-saddle-50 text-saddle-700"}`}
+            >
+              {horse.available_for_lessons ? "In lessons" : "Not in lessons · change"}
+            </Link>
+          )}
           {horse.owner_client_id && horse.owner_client_name && (
             <Link
               href={`/dashboard/clients/${horse.owner_client_id}`}

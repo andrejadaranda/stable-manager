@@ -12,7 +12,7 @@
 // buttons are hidden. The page above already routes by role; this is
 // defense-in-depth.
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useFormState, useFormStatus } from "react-dom";
 import {
@@ -466,9 +466,11 @@ function LessonsAvailabilityPanel({
     setLessonsAvailabilityAction, initialState,
   );
   const [available, setAvailable] = useState(initialValue);
+  const formRef = useRef<HTMLFormElement>(null);
 
   return (
     <form
+      ref={formRef}
       action={action}
       className="bg-white rounded-2xl shadow-soft p-4 flex items-start gap-3"
     >
@@ -478,7 +480,7 @@ function LessonsAvailabilityPanel({
         <input
           type="checkbox"
           checked={available}
-          onChange={(e) => setAvailable(e.target.checked)}
+          onChange={(e) => { setAvailable(e.target.checked); setTimeout(() => formRef.current?.requestSubmit(), 0); }}
           className="mt-0.5 w-4 h-4 rounded border-ink-300 text-brand-600 focus:ring-brand-500"
         />
         <div className="flex-1 min-w-0">
