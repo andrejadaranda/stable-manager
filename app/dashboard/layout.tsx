@@ -48,7 +48,7 @@ export default async function DashboardLayout({
     }
   };
 
-  const [features, onboarded, ownProfile, lessonReqCount, careReqCount, joinReqCount] =
+  const [features, onboarded, ownProfile, lessonReqCount, careReqCount, joinReqCount, trading] =
     await Promise.all([
       getStableFeatures().catch(() => DEFAULT_FEATURES),
       isUserOnboarded().catch(() => true),
@@ -59,6 +59,12 @@ export default async function DashboardLayout({
       showsInbox && session.role === "owner"
         ? countPending("stable_join_requests")
         : Promise.resolve(0),
+      // Private horse-trading ledger — only profiles with trading_enabled.
+      session.role === "owner"
+        ? Promise.resolve(
+            supabase.from("profiles").select("trading_enabled").eq("id", session.userId).maybeSingle()
+          ).then((r) => !!(r.data as { trading_enabled?: boolean } | null)?.trading_enabled).catch(() => false)
+        : Promise.resolve(false),
     ]);
   const inboxCount = lessonReqCount + careReqCount + joinReqCount;
 
@@ -72,6 +78,7 @@ export default async function DashboardLayout({
         features={features}
         photoUrl={ownProfile?.photo_url ?? null}
         inboxCount={inboxCount}
+        trading={trading}
       />
       <main className="flex-1 px-4 md:px-10 py-6 md:py-10 max-w-[1400px] mx-auto w-full">
         {children}

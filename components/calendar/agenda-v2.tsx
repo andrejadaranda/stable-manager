@@ -86,6 +86,7 @@ export function AgendaV2({
   onCreateAt,
   onNewEvent,
   onBookNext,
+  trading = false,
 }: {
   days: Date[];
   weekKeys: string[];
@@ -107,6 +108,7 @@ export function AgendaV2({
   onCreateAt: (startsLocal: string, endsLocal: string) => void;
   onNewEvent: () => void;
   onBookNext: (l: CalendarLesson) => void;
+  trading?: boolean;
 }) {
   const router = useRouter();
   const search = useSearchParams();
@@ -480,6 +482,7 @@ export function AgendaV2({
                   { label: "Horse care (farrier, vet, dentist…)", run: () => window.dispatchEvent(new Event("longrein:new-care-visit")) },
                   { label: "Personal event", run: () => onNewEvent() },
                   { label: "Time off / block", run: () => window.dispatchEvent(new Event("longrein:block-time")) },
+                  ...(trading ? [{ label: "Horse viewing trip", run: () => router.push("/dashboard/trading?new=trip") }] : []),
                 ].map((o) => (
                   <button key={o.label} type="button" onClick={() => { setFabOpen(false); o.run(); }}
                     className="h-11 px-4 rounded-full bg-white shadow-lift border border-ink-100 text-[14px] font-semibold text-brand-700">

@@ -19,6 +19,7 @@ import { TimeOffPanel } from "@/components/calendar/time-off-panel";
 import { FarrierPanel } from "@/components/calendar/farrier-panel";
 import { MonthMobile } from "@/components/calendar/month-mobile";
 import { EmptyState } from "@/components/ui";
+import { hasTrading } from "@/services/horseTrading";
 
 export default async function CalendarPage({
   searchParams,
@@ -137,8 +138,9 @@ export default async function CalendarPage({
     // isn't offered for new ones.
     listHorses({ excludeDeparted: true }).catch(() => []),
   ]);
-  const [blocks] = await Promise.all([
+  const [blocks, trading] = await Promise.all([
     listAvailabilityBlocks(start.toISOString(), end.toISOString()).catch(() => []),
+    hasTrading().catch(() => false),
     autoCompleteP,
   ]);
 
@@ -187,6 +189,7 @@ export default async function CalendarPage({
         blocks={blocks ?? []}
         personalEvents={personalEvents ?? []}
         googleConnected={googleConnected ?? false}
+        trading={trading}
         editable
         focusDay={searchParams.view === "day" ? refDate : undefined}
         key={searchParams.view === "day" ? `day-${refDate}` : "week"}

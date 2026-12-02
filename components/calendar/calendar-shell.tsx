@@ -64,6 +64,7 @@ export function CalendarShell({
   googleConnected = false,
   editable = true,
   focusDay,
+  trading = false,
 }: {
   lessons: CalendarLesson[];
   weekStart: Date;
@@ -93,6 +94,8 @@ export function CalendarShell({
   /** {clientId -> active package} for the "Use package" toggle. */
   activePackagesByClient?: ActivePackagesMap;
   editable?: boolean;
+  /** Private horse-trading shortcut in the mobile "+" menu. */
+  trading?: boolean;
 }) {
   const todayKey = fmtISODate(new Date());
   const days = useMemo(
@@ -594,6 +597,7 @@ export function CalendarShell({
           onEventClick={handleEventClick}
           onCreateAt={handleCreateAt}
           onNewEvent={() => setEventSlot(seedSlotForDay(dayKey))}
+          trading={trading}
           onBookNext={(l) => {
             if (!editable) return;
             // Same client/horse/service/price, same time one week later —

@@ -79,6 +79,7 @@ export function Sidebar({
   features,
   photoUrl,
   inboxCount = 0,
+  trading = false,
 }: {
   role: Role;
   /** Personal accounts get a trimmed nav (no clients, inbox, team). */
@@ -92,13 +93,19 @@ export function Sidebar({
    *  Only owners/employees of business stables see this — the layout
    *  short-circuits the queries for personal accounts + clients. */
   inboxCount?: number;
+  /** Private horse-trading ledger (owner profiles with trading_enabled). */
+  trading?: boolean;
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   // Personal (B2C) owners short-circuit the role NAV — they're technically
   // "owner" of a personal stable but should only see the solo-mode menu.
   const baseItems = accountType === "personal" && role === "owner" ? PERSONAL_NAV : NAV[role];
-  const items = baseItems.filter((it) => !it.feature || features[it.feature]);
+  const filtered = baseItems.filter((it) => !it.feature || features[it.feature]);
+  const moneyIdx = filtered.findIndex((it) => it.href === "/dashboard/finance");
+  const items: Item[] = trading && moneyIdx >= 0
+    ? [...filtered.slice(0, moneyIdx + 1), { href: "/dashboard/trading", label: "Horse trading", icon: <IconHorse /> }, ...filtered.slice(moneyIdx + 1)]
+    : filtered;
 
   useEffect(() => { setOpen(false); }, [pathname]);
 
