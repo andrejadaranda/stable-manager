@@ -160,6 +160,47 @@ export async function addPackagePayment(input: {
 /** Delete a package. Owner-only. Sets lessons.package_id and
  *  payments.package_id to null on the way out (handled by FKs).
  */
+/** Edit a package (expiry, size, price, notes). Owner-only. Size can't go
+ *  below the lessons already taken from it. */
+export async function updatePackage(input: {
+  packageId: string;
+  expiresAt?: string | null;
+  totalLessons?: number;
+  price?: number;
+  notes?: string | null;
+}) {
+  const session = await getSession();
+  requireRole(session, "owner");
+  const supabase = createSupabaseServerClient();
+  const { data: cur, error: e1 } = await supabase
+    .from("lesson_package_summary")
+    .select("id, purchased_at, lessons_used")
+    .eq("id", input.packageId)
+    .maybeSingle();
+  if (e1) throw e1;
+  if (!cur) throw new Error("NOT_FOUND");
+  const row = cur as { purchased_at: string; lessons_used: number };
+  const patch: Record<string, unknown> = {};
+  if (input.totalLessons !== undefined) {
+    if (!Number.isInteger(input.totalLessons) || input.totalLessons <= 0) throw new Error("INVALID_PACKAGE_SIZE");
+    if (input.totalLessons < Number(row.lessons_used)) throw new Error("SIZE_BELOW_USED");
+    patch.total_lessons = input.totalLessons;
+  }
+  if (input.price !== undefined) {
+    if (!Number.isFinite(input.price) || input.price < 0) throw new Error("INVALID_AMOUNT");
+    patch.price = input.price;
+  }
+  if (input.expiresAt !== undefined) {
+    if (input.expiresAt && new Date(input.expiresAt) <= new Date(row.purchased_at)) throw new Error("INVALID_EXPIRY");
+    patch.expires_at = input.expiresAt;
+  }
+  if (input.notes !== undefined) patch.notes = input.notes;
+  if (Object.keys(patch).length === 0) return;
+  patch.updated_at = new Date().toISOString();
+  const { error } = await supabase.from("lesson_packages").update(patch).eq("id", input.packageId);
+  if (error) throw error;
+}
+
 export async function deletePackage(packageId: string) {
   const session = await getSession();
   requireRole(session, "owner");

@@ -5,7 +5,7 @@
 // enforce this; the actions just translate form data.
 
 import { revalidatePath } from "next/cache";
-import { createPackage, deletePackage, addPackagePayment, getActivePackageForClient } from "@/services/packages";
+import { createPackage, deletePackage, addPackagePayment, getActivePackageForClient, updatePackage } from "@/services/packages";
 import { updateLesson } from "@/services/lessons";
 import { getClientAvailableCredit } from "@/services/payments";
 
@@ -130,6 +130,42 @@ export async function recordPackagePaymentAction(
   }
 
   revalidatePath(`/dashboard/clients/${clientId}`);
+  return { error: null, success: true };
+}
+
+export async function updatePackageAction(
+  _prev: PackageActionState,
+  formData: FormData,
+): Promise<PackageActionState> {
+  const packageId = String(formData.get("package_id") ?? "");
+  const clientId  = String(formData.get("client_id")  ?? "");
+  if (!packageId) return { ...initial, error: "Missing package id." };
+  const noExpiry = String(formData.get("no_expiry") ?? "") === "on";
+  const dateRaw  = String(formData.get("expires_on") ?? "").trim();
+  const totalLessons = Number.parseInt(String(formData.get("total_lessons") ?? ""), 10);
+  const price = Number(String(formData.get("price") ?? "").replace(",", "."));
+  const notes = String(formData.get("notes") ?? "").trim();
+
+  let expiresAt: string | null = null;
+  if (!noExpiry) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateRaw)) return { ...initial, error: "Pick the expiry date." };
+    // End of that day in Lithuania (20:59 UTC is still that date year-round).
+    expiresAt = `${dateRaw}T20:59:59Z`;
+  }
+  if (!Number.isFinite(totalLessons) || totalLessons <= 0) return { ...initial, error: "Lessons must be a whole number above 0." };
+  if (!Number.isFinite(price) || price < 0) return { ...initial, error: "Price must be 0 or more." };
+
+  try {
+    await updatePackage({ packageId, expiresAt, totalLessons, price, notes: notes || null });
+  } catch (err: any) {
+    const code = err?.message ?? "";
+    if (code === "FORBIDDEN")       return { ...initial, error: "Only owners can edit packages." };
+    if (code === "SIZE_BELOW_USED") return { ...initial, error: "Fewer lessons than already used from this package." };
+    if (code === "INVALID_EXPIRY")  return { ...initial, error: "Expiry must be after the purchase date." };
+    return { ...initial, error: `Could not save: ${code || "unknown error"}.` };
+  }
+  if (clientId) revalidatePath(`/dashboard/clients/${clientId}`);
+  revalidatePath("/dashboard/calendar");
   return { error: null, success: true };
 }
 
