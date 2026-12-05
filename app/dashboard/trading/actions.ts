@@ -73,7 +73,7 @@ export async function addPurchaseAction(fd: FormData): Promise<TradeActionResult
     } else {
       if (!name) return { ok: false, error: "Write the horse's name." };
       const { data: h, error: he } = await supabase.from("horses")
-        .insert({ stable_id: s.stableId, name, active: true, exclude_from_lessons: true })
+        .insert({ stable_id: s.stableId, name, active: true, exclude_from_lessons: false })
         .select("id").single();
       if (he) throw he;
       horseId = (h as { id: string }).id;
@@ -83,6 +83,7 @@ export async function addPurchaseAction(fd: FormData): Promise<TradeActionResult
       stable_id: s.stableId, owner_profile_id: s.userId, horse_id: horseId, horse_name: name!,
       trip_id: tripId, purchase_price: price, purchased_on: day(fd.get("purchased_on")),
       seller: txt(fd.get("seller")), notes: txt(fd.get("notes")),
+      monthly_upkeep: Number.isNaN(num(fd.get("monthly_upkeep") || "50")) ? 50 : num(fd.get("monthly_upkeep") || "50"),
     });
     if (error) throw error;
     return done();
@@ -140,6 +141,20 @@ export async function undoSaleAction(tradeId: string): Promise<TradeActionResult
     if (error) throw error;
     const horseId = (t as { horse_id: string | null }).horse_id;
     if (horseId) await supabase.from("horses").update({ active: true }).eq("id", horseId);
+    return done();
+  } catch (e) { return fail(e); }
+}
+
+export async function setUpkeepAction(fd: FormData): Promise<TradeActionResult> {
+  try {
+    await requireTrading();
+    const tradeId = txt(fd.get("trade_id"));
+    const v = num(fd.get("monthly_upkeep"));
+    if (!tradeId) return { ok: false, error: "Missing horse." };
+    if (Number.isNaN(v)) return { ok: false, error: "Write a monthly amount." };
+    const supabase = createSupabaseServerClient();
+    const { error } = await supabase.from("horse_trades").update({ monthly_upkeep: v }).eq("id", tradeId);
+    if (error) throw error;
     return done();
   } catch (e) { return fail(e); }
 }

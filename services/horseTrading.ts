@@ -50,13 +50,19 @@ export type TradeRow = {
   tripShare: number;
   costs: TradeCost[];
   costsTotal: number;
+  /** Farrier / vet / dentist visits from the calendar — this horse's share. */
+  care: TradeCost[];
+  careTotal: number;
+  /** Keep (hay etc.) — monthly amount × time owned, automatic. */
+  monthlyUpkeep: number;
+  upkeepTotal: number;
   lessons: number;
   earned: number;
   salePrice: number | null;
   soldOn: string | null;
   buyer: string | null;
   notes: string | null;
-  invested: number;      // purchase + trip share + costs
+  invested: number;      // purchase + trip share + costs + care + keep
   result: number;        // (sale or 0) + earned − invested
   daysOwned: number;
 };
@@ -86,6 +92,7 @@ export async function getTradingBoard(): Promise<TradingBoard> {
     id: string; horse_id: string | null; horse_name: string; trip_id: string | null;
     purchase_price: number; purchased_on: string; seller: string | null;
     sale_price: number | null; sold_on: string | null; buyer: string | null; notes: string | null;
+    monthly_upkeep: number | null;
   };
   const tripsDb = (tripsRes.data ?? []) as Array<{ id: string; trip_on: string; title: string; cost: number; notes: string | null }>;
   const tradesDb = (tradesRes.data ?? []) as TradeDb[];
@@ -99,8 +106,9 @@ export async function getTradingBoard(): Promise<TradingBoard> {
 
   let expenses: Array<{ id: string; horse_id: string; amount: number; category: string; description: string | null; incurred_on: string }> = [];
   let lessons: Array<{ id: string; horse_id: string; starts_at: string; status: string; package: { price: number | null; total_lessons: number | null } | null; payments: { amount: number; method: string | null }[] | null }> = [];
+  let careRows: Array<{ horse_id: string; cost_cents: number | null; visit: { id: string; kind: string; starts_at: string; status: string; expense_cents: number | null; farrier_name: string | null; horses: { horse_id: string }[] | null } | null }> = [];
   if (horseIds.length) {
-    const [eRes, lRes] = await Promise.all([
+    const [eRes, lRes, cRes] = await Promise.all([
       supabase.from("expenses").select("id, horse_id, amount, category, description, incurred_on").in("horse_id", horseIds).gte("incurred_on", oldest),
       supabase.from("lessons")
         .select("id, horse_id, starts_at, status, package:lesson_packages(price, total_lessons), payments(amount, method)")
@@ -108,7 +116,12 @@ export async function getTradingBoard(): Promise<TradingBoard> {
         .neq("status", "cancelled")
         .gte("starts_at", `${oldest}T00:00:00Z`)
         .lte("starts_at", new Date().toISOString()),
+      supabase.from("farrier_visit_horses")
+        .select("horse_id, cost_cents, visit:farrier_visits(id, kind, starts_at, status, expense_cents, farrier_name, horses:farrier_visit_horses(horse_id))")
+        .in("horse_id", horseIds),
     ]);
+    if (cRes.error) console.error("trading care", cRes.error);
+    careRows = (cRes.data ?? []) as unknown as typeof careRows;
     if (eRes.error) console.error("trading expenses", eRes.error);
     if (lRes.error) console.error("trading lessons", lRes.error);
     expenses = (eRes.data ?? []) as typeof expenses;
@@ -129,6 +142,29 @@ export async function getTradingBoard(): Promise<TradingBoard> {
         })).sort((a, b) => (a.date < b.date ? 1 : -1))
       : [];
     const costsTotal = r2(costs.reduce((a, c) => a + c.amount, 0));
+    // Care visits booked in the calendar (farrier, vet, dentist…) — only
+    // ones that have happened, while this horse was owned. Own cost if the
+    // visit has per-horse prices, otherwise an equal share of the visit total.
+    const care: TradeCost[] = [];
+    if (t.horse_id) {
+      for (const r of careRows) {
+        const v = r.visit;
+        if (r.horse_id !== t.horse_id || !v || v.status === "cancelled") continue;
+        if (new Date(v.starts_at) > new Date()) continue;
+        const dKey = dayOf(v.starts_at);
+        if (!inWindow(dKey)) continue;
+        const n = Math.max(1, v.horses?.length ?? 1);
+        const cents = r.cost_cents != null ? Number(r.cost_cents) : v.expense_cents != null ? Number(v.expense_cents) / n : 0;
+        if (cents <= 0) continue;
+        const kind = v.kind ? v.kind.charAt(0).toUpperCase() + v.kind.slice(1) : "Care";
+        care.push({ id: `care-${v.id}`, date: dKey, category: v.kind, label: v.farrier_name ? `${kind} · ${v.farrier_name}` : kind, amount: r2(cents / 100) });
+      }
+      care.sort((a, b) => (a.date < b.date ? 1 : -1));
+    }
+    const careTotal = r2(care.reduce((a, c) => a + c.amount, 0));
+    const monthlyUpkeep = Number(t.monthly_upkeep ?? 50);
+    const daysOwned = dayDiff(t.purchased_on, t.sold_on ?? today);
+    const upkeepTotal = r2((monthlyUpkeep * daysOwned) / 30.44);
     let earned = 0, nLessons = 0;
     if (t.horse_id) {
       for (const l of lessons) {
@@ -139,16 +175,16 @@ export async function getTradingBoard(): Promise<TradingBoard> {
       }
     }
     earned = r2(earned);
-    const invested = r2(Number(t.purchase_price) + tripShare + costsTotal);
+    const invested = r2(Number(t.purchase_price) + tripShare + costsTotal + careTotal + upkeepTotal);
     const sale = t.sale_price == null ? null : Number(t.sale_price);
     return {
       id: t.id, horseId: t.horse_id, name: t.horse_name,
       purchasedOn: t.purchased_on, purchasePrice: Number(t.purchase_price), seller: t.seller,
       tripId: t.trip_id, tripTitle: trip?.title ?? null, tripShare,
-      costs, costsTotal, lessons: nLessons, earned,
+      costs, costsTotal, care, careTotal, monthlyUpkeep, upkeepTotal, lessons: nLessons, earned,
       salePrice: sale, soldOn: t.sold_on, buyer: t.buyer, notes: t.notes,
       invested, result: r2((sale ?? 0) + earned - invested),
-      daysOwned: dayDiff(t.purchased_on, t.sold_on ?? today),
+      daysOwned,
     };
   });
 

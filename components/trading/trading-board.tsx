@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import type { TradingBoard, TradeRow } from "@/services/horseTrading";
 import {
   addTripAction, deleteTripAction, addPurchaseAction, addTradeCostAction,
-  markSoldAction, undoSaleAction, deleteTradeAction, type TradeActionResult,
+  markSoldAction, undoSaleAction, deleteTradeAction, setUpkeepAction, type TradeActionResult,
 } from "@/app/dashboard/trading/actions";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -24,12 +24,12 @@ const eur = (n: number) => {
 };
 
 const COST_CATEGORIES: [string, string][] = [
-  ["feed", "Feed"], ["vet", "Vet"], ["farrier", "Farrier"], ["transport", "Transport"],
-  ["equipment", "Equipment"], ["tack", "Tack"], ["supplements", "Supplements"],
+  ["equipment", "Gear / inventory"], ["tack", "Tack (saddle, bridle…)"], ["vet", "Vet"], ["farrier", "Farrier"],
+  ["transport", "Transport"], ["feed", "Extra feed"], ["supplements", "Supplements"],
   ["registration", "Papers"], ["competition", "Competition"], ["insurance", "Insurance"], ["other", "Other"],
 ];
 
-type Sheet = null | "trip" | "buy" | { kind: "cost" | "sell"; trade: TradeRow };
+type Sheet = null | "trip" | "buy" | { kind: "cost" | "sell" | "keep"; trade: TradeRow };
 
 export function TradingBoardView({ board, today, openSheet }: { board: TradingBoard; today: string; openSheet: "trip" | "buy" | null }) {
   const [sheet, setSheet] = useState<Sheet>(openSheet);
@@ -109,7 +109,9 @@ export function TradingBoardView({ board, today, openSheet }: { board: TradingBo
                   <dl className="mt-2 text-[13.5px]">
                     <Line k={`Bought${t.seller ? ` from ${t.seller}` : ""}`} v={`−${eur(t.purchasePrice)}`} />
                     {t.tripShare > 0 && <Line k={`Trip share · ${t.tripTitle}`} v={`−${eur(t.tripShare)}`} />}
-                    <Line k={`Costs while owned (${t.costs.length})`} v={`−${eur(t.costsTotal)}`} />
+                    <Line k={`Keep · €${t.monthlyUpkeep}/month (auto)`} v={`−${eur(t.upkeepTotal)}`} />
+                    <Line k={`Farrier & vet from calendar (${t.care.length})`} v={`−${eur(t.careTotal)}`} />
+                    <Line k={`Other costs (${t.costs.length})`} v={`−${eur(t.costsTotal)}`} />
                     <Line k={`Earned in lessons (${t.lessons})`} v={`+${eur(t.earned)}`} good />
                     {t.salePrice != null && <Line k={`Sold${t.buyer ? ` to ${t.buyer}` : ""}`} v={`+${eur(t.salePrice)}`} good />}
                     <div className="flex justify-between pt-2 mt-1 border-t border-ink-100 font-bold">
@@ -121,9 +123,9 @@ export function TradingBoardView({ board, today, openSheet }: { board: TradingBo
                     )}
                   </dl>
 
-                  {t.costs.length > 0 && (
+                  {t.costs.length + t.care.length > 0 && (
                     <div className="mt-3 rounded-xl bg-ink-50/60 px-3 py-2">
-                      {t.costs.map((c) => (
+                      {[...t.care, ...t.costs].sort((a, b) => (a.date < b.date ? 1 : -1)).map((c) => (
                         <div key={c.id} className="flex justify-between text-[12.5px] py-0.5">
                           <span className="text-ink-600 truncate">{d(c.date)} · {c.label}</span>
                           <span className="tabular-nums">{eur(c.amount)}</span>
@@ -140,6 +142,9 @@ export function TradingBoardView({ board, today, openSheet }: { board: TradingBo
                       <button disabled={pending} onClick={() => run(undoSaleAction(t.id), false)} className="h-10 rounded-xl border border-ink-200 text-[13.5px] font-semibold text-ink-700">Undo sale</button>
                     )}
                   </div>
+                  <button onClick={() => { setErr(null); setSheet({ kind: "keep", trade: t }); }} className="w-full mt-2 h-9 rounded-xl text-[12.5px] font-semibold text-ink-600 bg-ink-50">
+                    Monthly keep: €{t.monthlyUpkeep} · change
+                  </button>
                   <div className="flex justify-between mt-3 text-[12.5px]">
                     {t.horseId ? <a href={`/dashboard/horses/${t.horseId}`} className="font-semibold text-brand-700">Open horse profile ›</a> : <span />}
                     <button disabled={pending} onClick={() => { if (window.confirm(`Remove ${t.name} from trading? The horse stays in Horses.`)) run(deleteTradeAction(t.id), false); }} className="text-ink-400">Remove</button>
@@ -184,7 +189,7 @@ export function TradingBoardView({ board, today, openSheet }: { board: TradingBo
           <div className="relative w-full md:max-w-md bg-white rounded-t-3xl md:rounded-3xl p-5 pb-8 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-[19px] font-semibold text-ink-900">
-                {sheet === "trip" ? "Viewing trip" : sheet === "buy" ? "Bought a horse" : sheet.kind === "cost" ? `Cost · ${sheet.trade.name}` : `Sold · ${sheet.trade.name}`}
+                {sheet === "trip" ? "Viewing trip" : sheet === "buy" ? "Bought a horse" : sheet.kind === "cost" ? `Cost · ${sheet.trade.name}` : sheet.kind === "keep" ? `Monthly keep · ${sheet.trade.name}` : `Sold · ${sheet.trade.name}`}
               </h2>
               <button onClick={() => setSheet(null)} className="w-9 h-9 rounded-full bg-ink-50 text-ink-500">✕</button>
             </div>
@@ -216,7 +221,7 @@ export function TradingBoardView({ board, today, openSheet }: { board: TradingBo
                   </select>
                 </Field>
                 <Field label="What for (optional)"><input name="label" placeholder="e.g. vet check, passport" className={inp} /></Field>
-                <p className="text-[12px] text-ink-500">Also saved in Money as an expense for this horse.</p>
+                <p className="text-[12px] text-ink-500">Also saved in Money as an expense for this horse. Farrier and vet visits come in automatically from the calendar — no need to add them here.</p>
                 <Submit pending={pending} label="Add cost" />
               </form>
             )}
@@ -231,6 +236,15 @@ export function TradingBoardView({ board, today, openSheet }: { board: TradingBo
                 <Field label="Buyer (optional)"><input name="buyer" className={inp} /></Field>
                 <p className="text-[12px] text-ink-500">Break-even price: {eur(Math.max(0, sheet.trade.invested - sheet.trade.earned))}. The horse moves to Departed in Horses.</p>
                 <Submit pending={pending} label="Mark sold" />
+              </form>
+            )}
+
+            {sheet !== "trip" && sheet !== "buy" && sheet.kind === "keep" && (
+              <form onSubmit={submit(setUpkeepAction)} className="flex flex-col gap-3">
+                <input type="hidden" name="trade_id" value={sheet.trade.id} />
+                <Field label="Keep per month € (hay, bedding…)"><input name="monthly_upkeep" inputMode="decimal" defaultValue={String(sheet.trade.monthlyUpkeep)} autoFocus className={inp} /></Field>
+                <p className="text-[12px] text-ink-500">Counted automatically for every day you own the horse.</p>
+                <Submit pending={pending} label="Save" />
               </form>
             )}
 
@@ -272,8 +286,11 @@ function BuyForm({ board, today, pending, onSubmit }: { board: TradingBoard; tod
           {board.trips.map((t) => <option key={t.id} value={t.id}>{t.title} · €{t.cost}</option>)}
         </select>
       </Field>
-      <Field label="Seller (optional)"><input name="seller" className={inp} /></Field>
-      {!existing && <p className="text-[12px] text-ink-500">The horse is added to Horses (not in lessons until you switch it on in its profile).</p>}
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="Seller (optional)"><input name="seller" className={inp} /></Field>
+        <Field label="Keep €/month"><input name="monthly_upkeep" inputMode="decimal" defaultValue="50" className={inp} /></Field>
+      </div>
+      {!existing && <p className="text-[12px] text-ink-500">The horse is added to your Horses as a stable horse and can be booked for lessons straight away.</p>}
       <Submit pending={pending} label="Save purchase" />
     </form>
   );
